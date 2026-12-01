@@ -185,6 +185,16 @@ export async function fetchAllRubriques(): Promise<IFormationRubrique[]> {
 /**
  * Inscrire un participant à une formation
  */
+/** Informations complémentaires demandées à l'inscription (retours PdoC). */
+export interface DetailsInscription {
+  /** OSC, institution ou structure représentée */
+  organisation?: string;
+  /** Centre, Est, Nord, Ouest ou Sud */
+  zone_crasc?: string;
+  /** resident : habite la ville où se tient la formation */
+  residence?: "resident" | "non_resident";
+}
+
 export async function inscrireFormation(
   formation_slug: string,
   participant_nom: string,
@@ -192,13 +202,20 @@ export async function inscrireFormation(
   participant_email: string,
   participant_phone?: string,
   categorie_acteur?: string,
+  details?: DetailsInscription,
 ): Promise<{ id: number; participant_name: string; participant_email: string }> {
   const response = await fetch(
     `${API_BASE_URL}/api/v1/formations/${formation_slug}/inscrire`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ participant_nom, participant_prenoms, participant_email, participant_phone, categorie_acteur }),
+      body: JSON.stringify({
+        participant_nom, participant_prenoms, participant_email,
+        participant_phone, categorie_acteur,
+        organisation: details?.organisation || null,
+        zone_crasc: details?.zone_crasc || null,
+        residence: details?.residence || null,
+      }),
     }
   );
   if (!response.ok) {

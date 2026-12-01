@@ -103,6 +103,10 @@ export default function FormationDetailPage() {
   const [inscriptionEmail, setInscriptionEmail] = useState("");
   const [inscriptionPhone, setInscriptionPhone] = useState("");
   const [inscriptionCategorie, setInscriptionCategorie] = useState("");
+  // Retours PdoC : structure représentée, zone CRASC et résidence
+  const [inscriptionOrganisation, setInscriptionOrganisation] = useState("");
+  const [inscriptionZoneCrasc, setInscriptionZoneCrasc] = useState("");
+  const [inscriptionResidence, setInscriptionResidence] = useState<"resident" | "non_resident" | "">("");
   const [inscribing, setInscribing] = useState(false);
   const [inscriptionSuccess, setInscriptionSuccess] = useState(false);
   const [inscriptionError, setInscriptionError] = useState("");
@@ -259,7 +263,11 @@ export default function FormationDetailPage() {
     setInscribing(true);
     setInscriptionError("");
     try {
-      const insc = await inscrireFormation(formationSlug, nom, prenoms, email, phone, categorie);
+      const insc = await inscrireFormation(formationSlug, nom, prenoms, email, phone, categorie, {
+        organisation: inscriptionOrganisation.trim() || undefined,
+        zone_crasc: inscriptionZoneCrasc || undefined,
+        residence: inscriptionResidence || undefined,
+      });
       if (formation?.type === "payante") {
         // Paiement manuel : afficher les instructions de paiement
         setInscriptionId(insc.id);
@@ -949,6 +957,75 @@ export default function FormationDetailPage() {
                         <option value="Grand public">Grand public</option>
                       </select>
                     </div>
+                    {/* OSC / institution ou structure représentée */}
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Nom de l&apos;OSC / institution ou structure
+                        {inscriptionCategorie !== "Grand public" && <span className="text-red-500"> *</span>}
+                      </label>
+                      <input
+                        type="text"
+                        required={inscriptionCategorie !== "" && inscriptionCategorie !== "Grand public"}
+                        value={inscriptionOrganisation}
+                        onChange={(e) => setInscriptionOrganisation(e.target.value)}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017]"
+                        placeholder="Nom de votre organisation"
+                      />
+                      {inscriptionCategorie === "Grand public" && (
+                        <p className="text-xs text-gray-500 mt-1">Facultatif pour le grand public.</p>
+                      )}
+                    </div>
+                    {/* Zone CRASC */}
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Zone CRASC <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        required
+                        value={inscriptionZoneCrasc}
+                        onChange={(e) => setInscriptionZoneCrasc(e.target.value)}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017] bg-white"
+                      >
+                        <option value="">-- Sélectionnez une zone --</option>
+                        {["Centre", "Est", "Nord", "Ouest", "Sud"].map((zone) => (
+                          <option key={zone} value={zone}>{zone}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {/* Résidence : tarif et logistique dépendent de la ville d'habitation */}
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Résidence <span className="text-red-500">*</span>
+                      </label>
+                      <div className="space-y-1.5">
+                        {([
+                          { valeur: "resident", libelle: "Résident", precision: "habite la ville où se tient la formation" },
+                          { valeur: "non_resident", libelle: "Non-résident", precision: "habite hors de la ville où se tient la formation" },
+                        ] as const).map((choix) => (
+                          <label
+                            key={choix.valeur}
+                            className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer text-sm ${
+                              inscriptionResidence === choix.valeur
+                                ? "border-[#E05017] bg-[#E05017]/5"
+                                : "border-gray-300 hover:bg-gray-50"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="residence"
+                              required
+                              checked={inscriptionResidence === choix.valeur}
+                              onChange={() => setInscriptionResidence(choix.valeur)}
+                              className="mt-0.5 accent-[#E05017]"
+                            />
+                            <span>
+                              <span className="font-semibold text-gray-800">{choix.libelle}</span>
+                              <span className="block text-xs text-gray-500">{choix.precision}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                     {/* Nom */}
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -982,10 +1059,18 @@ export default function FormationDetailPage() {
                       <label className="block text-sm font-semibold text-gray-700 mb-1">
                         Email <span className="text-red-500">*</span>
                       </label>
+                      {/* Jamais en lecture seule : un compte mémorisé sur le
+                          téléphone rendait le champ impossible à renseigner
+                          alors qu'il était vide. Il est pré-rempli quand on
+                          est connecté, mais reste modifiable. */}
                       <input
                         type="email"
                         required
-                        readOnly={!!currentUser}
+                        inputMode="email"
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={inscriptionEmail}
                         onChange={(e) => setInscriptionEmail(e.target.value)}
                         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017]"

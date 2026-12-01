@@ -29,6 +29,9 @@ interface Inscription {
   participant_email: string;
   participant_phone: string | null;
   categorie_acteur: string | null;
+  organisation: string | null;
+  zone_crasc: string | null;
+  residence: string | null;
   is_completed: boolean;
   completed_at: string | null;
   certificate_issued: boolean;
@@ -407,6 +410,9 @@ export default function InscriptionsPage() {
                     Catégorie
                   </th>
                   <th style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: "#374151" }}>
+                    OSC / zone
+                  </th>
+                  <th style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: "#374151" }}>
                     Contact
                   </th>
                   <th style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: "#374151" }}>
@@ -452,6 +458,23 @@ export default function InscriptionsPage() {
                     <td style={{ padding: "14px 16px" }}>
                       <div style={{ fontSize: 13, color: "#374151" }}>
                         {inscription.categorie_acteur || <span style={{ color: "#d1d5db" }}>—</span>}
+                      </div>
+                    </td>
+
+                    {/* OSC / institution, zone CRASC et résidence */}
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ fontSize: 13, color: "#374151" }}>
+                        {inscription.organisation || <span style={{ color: "#d1d5db" }}>—</span>}
+                      </div>
+                      <div style={{ fontSize: 12, color: "#6b7280" }}>
+                        {[
+                          inscription.zone_crasc,
+                          inscription.residence === "resident"
+                            ? "Résident"
+                            : inscription.residence === "non_resident"
+                              ? "Non-résident"
+                              : null,
+                        ].filter(Boolean).join(" · ")}
                       </div>
                     </td>
 
