@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle, Headphones, Loader2, Radio, Save, Upload, Video } from "lucide-react";
+import { CheckCircle, Headphones, Loader2, Radio, Save, Trash2, Upload, Video } from "lucide-react";
 import { fetchWithAuth } from "@/lib/auth";
 import { CLES_MEDIAS, lecteurAudio, lecteurVideo } from "@/lib/medias-accueil";
 
@@ -66,6 +66,36 @@ export default function ReglagesMediasAccueil({ config }: { config: Record<strin
     }
   }
 
+  /** Retire le média : vide les champs et supprime le fichier envoyé. */
+  async function retirerMedia(bloc: "video" | "podcast") {
+    const cles = bloc === "video"
+      ? [CLES_MEDIAS.videoTitre, CLES_MEDIAS.videoDescription, CLES_MEDIAS.videoUrl, CLES_MEDIAS.videoDirect]
+      : [CLES_MEDIAS.podcastTitre, CLES_MEDIAS.podcastDescription, CLES_MEDIAS.podcastUrl];
+    const cleUrl = bloc === "video" ? CLES_MEDIAS.videoUrl : CLES_MEDIAS.podcastUrl;
+    const libelleBloc = bloc === "video" ? "la vidéo" : "le podcast";
+    if (!confirm(`Retirer ${libelleBloc} de la page d'accueil ? La lucarne sera masquée et le fichier envoyé sera supprimé.`)) return;
+
+    setEnvoi(`${bloc}-retrait`);
+    setMessage(null);
+    try {
+      // Le fichier envoyé est supprimé côté serveur, les autres champs vidés
+      const res = await fetchWithAuth(`${API_BASE}/api/v1/config/media/${cleUrl}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      for (const cle of cles.filter((c) => c !== cleUrl)) {
+        await fetchWithAuth(`${API_BASE}/api/v1/config/${cle}`, {
+          method: "PUT",
+          body: JSON.stringify({ value: "" }),
+        });
+      }
+      cles.forEach((cle) => maj(cle, ""));
+      setMessage({ ok: true, texte: "Retiré de l'accueil.", bloc });
+    } catch {
+      setMessage({ ok: false, texte: "Retrait impossible.", bloc });
+    } finally {
+      setEnvoi(null);
+    }
+  }
+
   const CHAMP = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm";
   const retour = (bloc: "video" | "podcast") =>
     message?.bloc === bloc && (
@@ -104,6 +134,13 @@ export default function ReglagesMediasAccueil({ config }: { config: Record<strin
               <input type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" aria-label="Fichier vidéo"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) envoyerFichier("video", f); e.target.value = ""; }} />
             </label>
+            {valeurs[CLES_MEDIAS.videoUrl] && (
+              <button onClick={() => retirerMedia("video")} disabled={!!envoi}
+                title="Retirer de l'accueil et supprimer le fichier envoyé"
+                className="inline-flex items-center gap-2 px-3 py-2 border border-red-200 bg-red-50 text-red-700 rounded-lg text-sm font-semibold hover:bg-red-100 disabled:opacity-50">
+                {envoi === "video-retrait" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Retirer
+              </button>
+            )}
             {retour("video")}
           </div>
         </div>
@@ -123,6 +160,13 @@ export default function ReglagesMediasAccueil({ config }: { config: Record<strin
               <input type="file" accept="audio/*" className="hidden" aria-label="Fichier audio"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) envoyerFichier("podcast", f); e.target.value = ""; }} />
             </label>
+            {valeurs[CLES_MEDIAS.podcastUrl] && (
+              <button onClick={() => retirerMedia("podcast")} disabled={!!envoi}
+                title="Retirer de l'accueil et supprimer le fichier envoyé"
+                className="inline-flex items-center gap-2 px-3 py-2 border border-red-200 bg-red-50 text-red-700 rounded-lg text-sm font-semibold hover:bg-red-100 disabled:opacity-50">
+                {envoi === "podcast-retrait" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Retirer
+              </button>
+            )}
             {retour("podcast")}
           </div>
         </div>

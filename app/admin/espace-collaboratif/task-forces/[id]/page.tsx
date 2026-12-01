@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Users, FolderOpen, Plus, Trash2, Loader2, Crown, Search,
-  X, Save, Download, FileText,
+  X, Save, Download, FileText, Edit3,
 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/auth";
 
@@ -62,6 +62,7 @@ interface OscMini {
 }
 
 const PERSONNE_VIDE = {
+  id: null as number | null,
   osc_id: null as number | null,
   osc_nom: "",
   titre: "",
@@ -75,6 +76,7 @@ const PERSONNE_VIDE = {
 };
 
 const DOCUMENT_VIDE = {
+  id: null as number | null,
   titre: "",
   categorie: "",
   sous_categorie: "",
@@ -158,8 +160,13 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
     if (!fichePersonne.nom.trim()) { setErreurPersonne("Le nom du membre est obligatoire."); return; }
     setEnvoiPersonne(true);
     try {
-      const res = await fetchWithAuth(`${API_BASE}/api/v1/forum/task-forces/${id}/membres`, {
-        method: "POST",
+      const enEdition = fichePersonne.id != null;
+      const res = await fetchWithAuth(
+        enEdition
+          ? `${API_BASE}/api/v1/forum/task-forces/membres/${fichePersonne.id}`
+          : `${API_BASE}/api/v1/forum/task-forces/${id}/membres`,
+        {
+        method: enEdition ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           osc_id: fichePersonne.osc_id,
@@ -172,7 +179,8 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
           role: fichePersonne.role.trim() || null,
           est_coordonnateur: fichePersonne.est_coordonnateur,
         }),
-      });
+      },
+      );
       if (res.ok) {
         setFichePersonne(null);
         setRechercheOsc("");
@@ -218,10 +226,13 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
       fd.append("task_force_id", id);
       if (ficheDocument.fichier) fd.append("fichier", ficheDocument.fichier);
 
-      const res = await fetchWithAuth(`${API_BASE}/api/v1/forum/task-forces/documents`, {
-        method: "POST",
-        body: fd,
-      });
+      const enEdition = ficheDocument.id != null;
+      const res = await fetchWithAuth(
+        enEdition
+          ? `${API_BASE}/api/v1/forum/task-forces/documents/${ficheDocument.id}`
+          : `${API_BASE}/api/v1/forum/task-forces/documents`,
+        { method: enEdition ? "PATCH" : "POST", body: fd },
+      );
       if (res.ok) {
         setFicheDocument(null);
         await charger();
@@ -338,6 +349,28 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
                         <td className="px-4 py-3 text-gray-700">{p.role || "—"}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => {
+                                setErreurPersonne("");
+                                setFichePersonne({
+                                  id: p.id,
+                                  osc_id: p.osc_id ?? null,
+                                  osc_nom: p.osc_nom ?? "",
+                                  titre: p.titre ?? "",
+                                  nom: p.nom,
+                                  fonction: p.fonction ?? "",
+                                  contact: p.contact ?? "",
+                                  email: p.email ?? "",
+                                  groupes_thematiques: p.groupes_thematiques ?? "",
+                                  role: p.role ?? "",
+                                  est_coordonnateur: p.est_coordonnateur,
+                                });
+                              }}
+                              title="Modifier ce membre"
+                              className="p-1.5 text-gray-400 hover:text-[#2A591D] hover:bg-green-50 rounded-lg transition-colors"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
                             <button onClick={() => basculerCoordonnateur(p)}
                               title={p.est_coordonnateur ? "Retirer le rôle de coordonnateur" : "Désigner coordonnateur"}
                               className={`p-1.5 rounded-lg transition-colors ${
@@ -407,6 +440,23 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
                             {doc.description && <p className="text-xs text-gray-600 mt-0.5">{doc.description}</p>}
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0">
+                            <button
+                              onClick={() => {
+                                setErreurDocument("");
+                                setFicheDocument({
+                                  id: doc.id,
+                                  titre: doc.titre,
+                                  categorie: doc.categorie,
+                                  sous_categorie: doc.sous_categorie ?? "",
+                                  description: doc.description ?? "",
+                                  fichier: null,
+                                });
+                              }}
+                              title="Modifier ce document"
+                              className="p-1.5 text-gray-400 hover:text-[#E05017] hover:bg-orange-50 rounded-lg transition-colors"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
                             {doc.fichier_url && (
                               <a href={doc.fichier_url} target="_blank" rel="noopener noreferrer"
                                 title="Télécharger"
@@ -435,7 +485,9 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white">
-              <h2 className="font-bold text-gray-900">Ajouter un membre</h2>
+              <h2 className="font-bold text-gray-900">
+                {fichePersonne.id ? "Modifier le membre" : "Ajouter un membre"}
+              </h2>
               <button onClick={() => setFichePersonne(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
@@ -552,7 +604,9 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-gray-100">
-              <h2 className="font-bold text-gray-900">Déposer un document</h2>
+              <h2 className="font-bold text-gray-900">
+                {ficheDocument.id ? "Modifier le document" : "Déposer un document"}
+              </h2>
               <button onClick={() => setFicheDocument(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
@@ -595,7 +649,7 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
               </label>
 
               <label className="text-xs font-semibold text-gray-600 block">
-                Fichier (PDF, Word, Excel, image — 10 Mo maximum)
+                {ficheDocument.id ? "Remplacer le fichier (facultatif)" : "Fichier (PDF, Word, Excel, image — 10 Mo maximum)"}
                 <input type="file"
                   onChange={(e) => setFicheDocument({ ...ficheDocument, fichier: e.target.files?.[0] ?? null })}
                   className="mt-1 w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#E05017]/10 file:text-[#E05017] file:text-sm file:font-semibold" />
@@ -615,7 +669,7 @@ export default function DetailTaskForcePage({ params }: { params: Promise<{ id: 
               <button onClick={deposerDocument} disabled={envoiDocument}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#E05017] text-white text-sm font-semibold rounded-xl hover:bg-[#c7450f] disabled:opacity-50">
                 {envoiDocument ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Déposer
+                {ficheDocument.id ? "Enregistrer" : "Déposer"}
               </button>
             </div>
           </div>
