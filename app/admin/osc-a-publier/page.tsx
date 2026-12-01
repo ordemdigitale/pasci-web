@@ -405,12 +405,9 @@ export default function OscAPublierPage() {
                           <td className="px-3 py-2 text-gray-500">{formatDate(demande.created_at)}</td>
                           <td className="px-3 py-2">
                             <div className="flex items-center justify-end gap-2">
-                              <Link
-                                href="/admin/demandes-adhesion"
-                                className="flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200"
-                              >
-                                <Eye className="w-3.5 h-3.5" /> Demande
-                              </Link>
+                              {/* Bouton « Demande » retiré : il renvoyait vers la
+                                  liste générale des adhésions, sans ouvrir la
+                                  demande concernée. */}
                               <button
                                 onClick={() => provisionner([demande])}
                                 disabled={busy !== null}
