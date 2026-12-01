@@ -168,6 +168,7 @@ export default function AdminSidebar({
         // Task forces de l'espace collaboratif : groupes d'OSC (à ne pas
         // confondre avec les task forces de PTF de l'annuaire des partenaires)
         { label: "Task forces (OSC)", href: "/admin/espace-collaboratif/task-forces" },
+        { label: "Archivage des preuves", href: "/admin/espace-collaboratif/preuves" },
       ],
     },
     {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Crown, Target, Loader2, FolderOpen, FileText } from "lucide-react";
+import Link from "next/link";
+import { Users, Crown, Target, Loader2, FolderOpen, FileText, FileCheck2 } from "lucide-react";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -210,6 +211,20 @@ export default function TaskForcesPage() {
                 </div>
               </div>
             )}
+
+              {/* Dépôt d'une preuve : renseigné depuis le site par les membres */}
+            <div className="bg-[#2a591d]/5 border border-[#2a591d]/20 rounded-2xl p-5 mb-8 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1">
+                <p className="font-bold text-gray-900">Archivage des preuves</p>
+                <p className="text-sm text-gray-600">
+                  Consignez une action menée par votre taskforce : document, photos, objectif et perspectives.
+                </p>
+              </div>
+              <Link href="/espace-collaboratif/task-forces/preuves"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#2a591d] text-white rounded-xl text-sm font-bold hover:bg-[#1e4215] transition-colors">
+                <FileCheck2 className="w-4 h-4" /> Déposer une preuve
+              </Link>
+            </div>
 
             <h2 className="text-gray-900 font-bold text-2xl mb-4">Taskforces thématiques</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
