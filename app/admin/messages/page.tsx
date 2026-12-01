@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Send, Users, Loader2, CheckCircle, AlertTriangle, History } from "lucide-react";
+import { Send, Users, Loader2, CheckCircle, AlertTriangle, History, RefreshCw } from "lucide-react";
 import { fetchWithAuth } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -74,14 +74,30 @@ export default function MessagesGroupesPage() {
   const [confirmation, setConfirmation] = useState("");
   const [erreur, setErreur] = useState("");
   const [historique, setHistorique] = useState<MessageEnvoye[]>([]);
+  const [chargementCriteres, setChargementCriteres] = useState(false);
+
+  const chargerCriteres = useCallback(async () => {
+    setChargementCriteres(true);
+    try {
+      const res = await fetchWithAuth(`${API_BASE}/api/v1/messages/criteres`);
+      if (res.ok) setCriteres(await res.json());
+    } finally {
+      setChargementCriteres(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchWithAuth(`${API_BASE}/api/v1/messages/criteres`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: CriteresDisponibles | null) => data && setCriteres(data))
-      .catch(() => {});
+    chargerCriteres();
     chargerHistorique();
-  }, []);
+  }, [chargerCriteres]);
+
+  // Les effectifs changent au fil des adhésions : on les rafraîchit au retour
+  // sur l'onglet, sans attendre un rechargement complet de la page.
+  useEffect(() => {
+    const auRetour = () => { if (document.visibilityState === "visible") chargerCriteres(); };
+    document.addEventListener("visibilitychange", auRetour);
+    return () => document.removeEventListener("visibilitychange", auRetour);
+  }, [chargerCriteres]);
 
   function chargerHistorique() {
     fetchWithAuth(`${API_BASE}/api/v1/messages?limit=10`)
@@ -220,6 +236,15 @@ export default function MessagesGroupesPage() {
           <div className="flex items-center gap-2 mb-4">
             <Users className="w-4 h-4 text-[#2A591D]" />
             <h2 className="font-bold text-gray-900">Destinataires</h2>
+            <button
+              onClick={chargerCriteres}
+              disabled={chargementCriteres}
+              title="Actualiser les effectifs"
+              className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${chargementCriteres ? "animate-spin" : ""}`} />
+              Actualiser
+            </button>
           </div>
 
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-800 mb-4 p-3 rounded-xl border border-gray-200 cursor-pointer">
