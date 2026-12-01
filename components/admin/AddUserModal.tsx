@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { X, Loader2, User, Mail, Lock, Shield, Building2 } from "lucide-react";
 import { userService, CreateUserData } from "@/lib/services/user.service";
-import { ICrasc } from "@/types/api.types";
+import { ICrasc, IPoleConcertation } from "@/types/api.types";
+import { API_ENDPOINTS } from "@/lib/api-config";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchAllCrasc } from "@/lib/fetch-crasc";
@@ -30,11 +31,19 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
     is_superuser: false,
     is_redacteur: false,
     crasc_id: null as number | null,
+    // Expert : anime les discussions des pôles qui lui sont confiés
+    is_expert: false,
+    expert_pole_ids: [] as number[],
   });
+  const [poles, setPoles] = useState<IPoleConcertation[]>([]);
 
   useEffect(() => {
     if (isOpen) {
       fetchAllCrasc().then(setCrascs).catch(() => {});
+      fetch(API_ENDPOINTS.forum.poles)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => setPoles(Array.isArray(data) ? data : data?.items ?? []))
+        .catch(() => {});
     }
   }, [isOpen]);
 
@@ -56,18 +65,25 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
       return;
     }
 
+    if (permissions.is_expert && permissions.expert_pole_ids.length === 0) {
+      toast.error("Sélectionnez au moins un pôle que cet expert animera");
+      return;
+    }
+
     setLoading(true);
     try {
       const newUser = await userService.createUser(formData);
 
       if (
         currentUser?.is_staff &&
-        (permissions.is_staff || permissions.is_superuser || permissions.is_redacteur)
+        (permissions.is_staff || permissions.is_superuser || permissions.is_redacteur || permissions.is_expert)
       ) {
         await userService.updateUser(newUser.id, {
           is_staff: permissions.is_staff,
           is_superuser: permissions.is_superuser,
           is_redacteur: permissions.is_redacteur,
+          is_expert: permissions.is_expert,
+          expert_pole_ids: permissions.is_expert ? permissions.expert_pole_ids : [],
           crasc_id: (permissions.is_staff || permissions.is_redacteur) ? permissions.crasc_id : null,
         });
       }
@@ -259,6 +275,60 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
                       </p>
                     </div>
                   </label>
+
+                  {/* Expert des pôles de concertation */}
+                  <label className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={permissions.is_expert}
+                      onChange={(e) =>
+                        setPermissions((prev) => ({
+                          ...prev,
+                          is_expert: e.target.checked,
+                          expert_pole_ids: e.target.checked ? prev.expert_pole_ids : [],
+                        }))
+                      }
+                      className="w-5 h-5 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                    />
+                    <div>
+                      <p className="font-semibold text-gray-900">Expert des pôles</p>
+                      <p className="text-sm text-gray-600">
+                        Anime les discussions de ses pôles : lance des sujets, les épingle et les clôt, modère les messages et rédige le récapitulatif
+                      </p>
+                    </div>
+                  </label>
+
+                  {permissions.is_expert && (
+                    <div className="ml-2 p-4 bg-green-50 border border-green-200 rounded-lg">
+                      <p className="text-sm font-semibold text-gray-700 mb-2">
+                        Pôles animés <span className="text-red-500">*</span>
+                      </p>
+                      {poles.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucun pôle de concertation disponible.</p>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
+                          {poles.map((p) => (
+                            <label key={p.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={permissions.expert_pole_ids.includes(p.id)}
+                                onChange={() =>
+                                  setPermissions((prev) => ({
+                                    ...prev,
+                                    expert_pole_ids: prev.expert_pole_ids.includes(p.id)
+                                      ? prev.expert_pole_ids.filter((i) => i !== p.id)
+                                      : [...prev.expert_pole_ids, p.id],
+                                  }))
+                                }
+                                className="w-4 h-4 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                              />
+                              {p.name}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Sélecteur CRASC — visible si Admin CRASC ou Rédacteur */}
                   {(permissions.is_staff || permissions.is_redacteur) && (
