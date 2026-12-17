@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import * as Select from "@radix-ui/react-select";
@@ -17,7 +17,11 @@ import {
   FORMALISATION_FILE_MAX_SIZE,
   isFormalisationFileAccepted,
 } from "@/lib/formalisation-file";
-import { useDomainesPrioritaires } from "@/lib/osc-domaines";
+import {
+  MAX_DOMAINES_PRIORITAIRES,
+  useDomainesDynamiques,
+  useDomainesPrioritaires,
+} from "@/lib/osc-domaines";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -29,8 +33,18 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Plus,
+  Trash2
 } from 'lucide-react';
+
+const CHAMPS_DOMAINES = [
+  "domaine_prioritaire",
+  "domaine_prioritaire_2",
+  "domaine_prioritaire_3",
+  "domaine_prioritaire_4",
+  "domaine_prioritaire_5",
+] as const;
 
 type ApiFieldError = {
   field?: string;
@@ -227,6 +241,13 @@ export default function AdminAjoutOsc() {
       recommandations_2: "",
     },
   });
+
+  // Liste dynamique : on n'affiche que les domaines utilisés, avec ajout/suppression
+  const domainesDyn = useDomainesDynamiques(
+    CHAMPS_DOMAINES,
+    useWatch({ control, name: CHAMPS_DOMAINES }) as string[],
+    (champ, valeur) => setValue(champ, valeur, { shouldDirty: true })
+  );
 
   const thumbnailFile = watch("thumbnail");
   const documentFormalisationFile = watch("document_formalisation_file");
@@ -1107,24 +1128,43 @@ export default function AdminAjoutOsc() {
             <FileText className="w-5 h-5 text-[#2A591D]" />
             Domaines prioritaires
           </h2>
-          <div className="grid md:grid-cols-2 gap-6">
-            {[
-              ["domaine_prioritaire", "1er domaine prioritaire"],
-              ["domaine_prioritaire_2", "2ème domaine prioritaire"],
-              ["domaine_prioritaire_3", "3ème domaine prioritaire"],
-              ["domaine_prioritaire_4", "4ème domaine prioritaire"],
-              ["domaine_prioritaire_5", "5ème domaine prioritaire"],
-            ].map(([name, label]) => (
-              <div key={name}>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{label}</label>
-                <select {...register(name as keyof OscForm)} className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-[#2A591D] focus:ring-2 focus:ring-[#2A591D]/20 outline-none transition-all">
-                  <option value="">Sélectionner un domaine</option>
-                  {domaines.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
+          <div className="space-y-4 mb-6">
+            {domainesDyn.lignes.map(({ champ, index, label }) => (
+              <div key={champ} className="flex items-end gap-2">
+                <div className="flex-1 min-w-0">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{label}</label>
+                  <select {...register(champ)} className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-[#2A591D] focus:ring-2 focus:ring-[#2A591D]/20 outline-none transition-all">
+                    <option value="">Sélectionner un domaine</option>
+                    {domainesDyn.optionsLigne(index, domaines).map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                {domainesDyn.peutSupprimer && (
+                  <button
+                    type="button"
+                    onClick={() => domainesDyn.supprimer(index)}
+                    title="Supprimer ce domaine"
+                    aria-label={`Supprimer le ${label}`}
+                    className="p-3 rounded-lg border-2 border-gray-200 text-gray-400 hover:text-red-600 hover:border-red-300 transition-all"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             ))}
+            {domainesDyn.peutAjouter && (
+              <button
+                type="button"
+                onClick={domainesDyn.ajouter}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 border-dashed border-[#2A591D]/40 text-[#2A591D] text-sm font-semibold hover:bg-[#2A591D]/5 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                Ajouter un domaine
+              </button>
+            )}
+          </div>
+          <div className="grid md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Axe d&apos;intervention dans le pôle</label>
               <input
@@ -1144,7 +1184,8 @@ export default function AdminAjoutOsc() {
             </div>
           </div>
           <p className="text-xs text-gray-500 mt-3">
-            Le 1er domaine prioritaire est le pôle de concertation : l&apos;OSC y est inscrite dès sa création.
+            Le 1er domaine prioritaire est le pôle de concertation : l&apos;OSC y est inscrite dès sa création
+            ({MAX_DOMAINES_PRIORITAIRES} domaines maximum).
           </p>
         </div>
 

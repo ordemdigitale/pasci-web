@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -32,8 +32,21 @@ import {
   FORMALISATION_FILE_MAX_SIZE,
   isFormalisationFileAccepted,
 } from '@/lib/formalisation-file';
-import { useDomainesPrioritaires } from '@/lib/osc-domaines';
+import {
+  MAX_DOMAINES_PRIORITAIRES,
+  useDomainesDynamiques,
+  useDomainesPrioritaires,
+} from '@/lib/osc-domaines';
 import { TYPE_OSC_OPTIONS, useRegions } from '@/lib/osc-referentiels';
+import { Plus, Trash2 } from 'lucide-react';
+
+const CHAMPS_DOMAINES = [
+  'domainePrioritaire',
+  'domainePrioritaire2',
+  'domainePrioritaire3',
+  'domainePrioritaire4',
+  'domainePrioritaire5',
+] as const;
 
 const supportingDocumentSchema = z
   .instanceof(File)
@@ -515,6 +528,13 @@ export default function PageRejoindre() {
     );
   };
 
+  // Liste dynamique : on n'affiche que les domaines utilisés, avec ajout/suppression
+  const domainesDyn = useDomainesDynamiques(
+    CHAMPS_DOMAINES,
+    useWatch({ control: form.control, name: CHAMPS_DOMAINES }) as string[],
+    (champ, valeur) => form.setValue(champ, valeur, { shouldValidate: true, shouldDirty: true })
+  );
+
   const planActionValue = form.watch('planAction');
   const rapportsAnnuelsValue = form.watch('rapportsAnnuels');
   const adhesionCrascStatutValue = form.watch('adhesionCrascStatut');
@@ -814,12 +834,45 @@ export default function PageRejoindre() {
             <p className="text-sm text-gray-500 mb-4">
               Le 1er domaine prioritaire est votre pôle de concertation : votre OSC y sera inscrite dès la validation de votre adhésion.
             </p>
+            <div className="space-y-4 mb-6">
+              {domainesDyn.lignes.map(({ champ, index, label }) => (
+                <div key={champ} className="flex items-end gap-2">
+                  <div className="flex-1 min-w-0">
+                    {renderSelect(
+                      champ,
+                      index === 0 ? `${label} (pôle de concertation) *` : label,
+                      'Sélectionnez un domaine',
+                      domainesDyn.optionsLigne(index, domaines)
+                    )}
+                  </div>
+                  {domainesDyn.peutSupprimer && (
+                    <button
+                      type="button"
+                      onClick={() => domainesDyn.supprimer(index)}
+                      title="Supprimer ce domaine"
+                      aria-label={`Supprimer le ${label}`}
+                      className="mb-[2px] rounded-md border border-gray-300 p-2 text-gray-400 transition-all hover:border-red-300 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {domainesDyn.peutAjouter && (
+                <button
+                  type="button"
+                  onClick={domainesDyn.ajouter}
+                  className="inline-flex items-center gap-2 rounded-md border-2 border-dashed border-[#2A591D]/40 px-3 py-2 text-sm font-semibold text-[#2A591D] transition-all hover:bg-[#2A591D]/5"
+                >
+                  <Plus className="h-4 w-4" />
+                  Ajouter un domaine
+                </button>
+              )}
+              <p className="text-xs text-gray-500">
+                {MAX_DOMAINES_PRIORITAIRES} domaines maximum.
+              </p>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {renderSelect('domainePrioritaire', '1er domaine prioritaire (pôle de concertation) *', 'Sélectionnez un domaine', domaines)}
-              {renderSelect('domainePrioritaire2', '2ème domaine prioritaire', 'Sélectionnez un domaine', domaines)}
-              {renderSelect('domainePrioritaire3', '3ème domaine prioritaire', 'Sélectionnez un domaine', domaines)}
-              {renderSelect('domainePrioritaire4', '4ème domaine prioritaire', 'Sélectionnez un domaine', domaines)}
-              {renderSelect('domainePrioritaire5', '5ème domaine prioritaire', 'Sélectionnez un domaine', domaines)}
               {renderInput('axe', "Axe d'intervention dans le pôle", 'Ex : Santé communautaire')}
               {renderTextarea('specialites', 'Spécialités', 'Ex : Paludisme, VIH, nutrition...')}
             </div>

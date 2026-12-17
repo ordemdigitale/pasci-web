@@ -70,3 +70,63 @@ export function avecValeurActuelle(options: DomaineOption[], valeur?: string | n
   if (!valeur || options.some((o) => o.value === valeur)) return options;
   return [{ value: valeur, label: `${valeur} (valeur actuelle)` }, ...options];
 }
+
+export const MAX_DOMAINES_PRIORITAIRES = 5;
+
+/** « 1er domaine prioritaire », « 2ème domaine prioritaire »... */
+export function labelDomainePrioritaire(index: number): string {
+  return index === 0 ? "1er domaine prioritaire" : `${index + 1}ème domaine prioritaire`;
+}
+
+export type LigneDomaine<C extends string> = { champ: C; index: number; label: string };
+
+/**
+ * Gère une liste dynamique de domaines prioritaires au-dessus des champs fixes
+ * (domaine_prioritaire, _2, ... _5) : on n'affiche que les lignes utilisées,
+ * l'utilisateur ajoute une ligne quand il en a besoin et peut en supprimer une.
+ * La suppression décale les valeurs suivantes pour ne jamais laisser de trou,
+ * le 1er domaine restant le pôle de concertation de l'OSC.
+ */
+export function useDomainesDynamiques<C extends string>(
+  champs: readonly C[],
+  valeursActuelles: readonly (string | null | undefined)[],
+  ecrire: (champ: C, valeur: string) => void
+) {
+  const valeurs = champs.map((_, i) => (valeursActuelles[i] || "").trim());
+  // Dernière ligne renseignée : garde visibles d'éventuels trous d'anciennes données
+  const minLignes = Math.max(1, valeurs.reduce((acc, v, i) => (v ? i + 1 : acc), 0));
+  const [nbSouhaite, setNbSouhaite] = useState(1);
+  const nbLignes = Math.min(champs.length, Math.max(minLignes, nbSouhaite));
+
+  const lignes: LigneDomaine<C>[] = champs
+    .slice(0, nbLignes)
+    .map((champ, index) => ({ champ, index, label: labelDomainePrioritaire(index) }));
+
+  function ajouter() {
+    setNbSouhaite(Math.min(nbLignes + 1, champs.length));
+  }
+
+  function supprimer(index: number) {
+    const restantes = valeurs.filter((_, i) => i !== index);
+    champs.forEach((champ, i) => ecrire(champ, restantes[i] ?? ""));
+    setNbSouhaite(Math.max(1, nbLignes - 1));
+  }
+
+  /** Options d'une ligne : on masque les domaines déjà choisis sur les autres lignes. */
+  function optionsLigne(index: number, options: DomaineOption[]): DomaineOption[] {
+    const prises = valeurs.filter((v, i) => i !== index && v);
+    return avecValeurActuelle(
+      options.filter((o) => !prises.includes(o.value)),
+      valeurs[index]
+    );
+  }
+
+  return {
+    lignes,
+    ajouter,
+    supprimer,
+    optionsLigne,
+    peutAjouter: nbLignes < champs.length,
+    peutSupprimer: nbLignes > 1,
+  };
+}
