@@ -12,6 +12,7 @@ import { newsService } from "@/lib/services/news.service";
 import Image from "next/image";
 import ClientTextEditor from "@/components/ui/ClientTextEditor";
 import SearchableAssociationSelect from "@/components/admin/SearchableAssociationSelect";
+import FicheCollecte from "@/components/actualites/FicheCollecte";
 import {
     ArrowLeft,
     Newspaper,
@@ -265,6 +266,9 @@ export default function EditNewsPage({ params }: { params: Promise<{ slug: strin
                             />
                         </div>
                     </div>
+
+                    {/* Fiche de collecte remplie par l'OSC (ANNEXE 1), à relire avant validation */}
+                    <FicheCollecte slug={slug} />
 
                     {/* Associations */}
                     <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
