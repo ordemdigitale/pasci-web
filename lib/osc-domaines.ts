@@ -82,9 +82,12 @@ export function avecValeurActuelle(options: DomaineOption[], valeur?: string | n
  * deux domaines distincts.
  */
 function libelleDomaine(valeur: string): string {
-  const sansPuce = valeur.replace(/^[•·\-*\s\t]+/, "").trim();
-  const avantDeuxPoints = sansPuce.split(/\s:\s|\s:$/)[0].trim();
-  return avantDeuxPoints || sansPuce;
+  // Les parenthèses d'abord : « Capital humain (ex : formation…) » cacherait
+  // sinon un deux-points qui tronquerait le libellé à « Capital humain (ex ».
+  const sansPuce = valeur.replace(/^[•·\-*\s\t]+/, "").replace(/\([^)]*\)/g, " ");
+  const avantDeuxPoints = sansPuce.split(/\s:\s|\s:$/)[0];
+  const propre = avantDeuxPoints.replace(/[\s,;.]+$/, "").replace(/\s+/g, " ").trim();
+  return propre || valeur.trim();
 }
 
 /** Entre deux écritures d'un même domaine, garde la mieux formée : accentuée, puis capitalisée. */
