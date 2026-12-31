@@ -29,6 +29,9 @@ export interface UpdateUserAdminData extends UpdateUserData {
   is_redacteur?: boolean;
   is_expert?: boolean;
   expert_pole_ids?: number[];
+  /** Bailleur : suit les pôles listés, en lecture seule */
+  is_bailleur?: boolean;
+  bailleur_pole_ids?: number[];
   crasc_id?: number | null;
 }
 

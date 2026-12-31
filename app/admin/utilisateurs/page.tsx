@@ -13,6 +13,7 @@ import {
   Eye,
   X,
   Calendar,
+  Clock,
   CheckCircle,
   XCircle,
   Shield,
@@ -34,6 +35,7 @@ function getUserRole(u: IUser): string {
   if (u.is_staff) return "admin_crasc";
   if (u.is_redacteur) return "redacteur";
   if (u.is_expert) return "expert";
+  if (u.is_bailleur) return "bailleur";
   if (u.osc_id) return "osc";
   return "utilisateur";
 }
@@ -100,6 +102,13 @@ export default function UtilisateursPage() {
       toast.info("Cochez les pôles que cet expert animera, puis enregistrez.");
       return;
     }
+    // Un bailleur doit avoir ses pôles : même parcours que l'expert
+    if (newRole === "bailleur") {
+      setSelectedUser({ ...targetUser, is_superuser: false, is_staff: false, is_redacteur: false, is_expert: false, is_bailleur: true });
+      setIsEditModalOpen(true);
+      toast.info("Cochez les pôles que ce bailleur suivra, puis enregistrez.");
+      return;
+    }
     setUpdatingRoleId(targetUser.id);
     try {
       const update: UpdateUserAdminData = {
@@ -108,6 +117,8 @@ export default function UtilisateursPage() {
         is_redacteur: false,
         is_expert: false,
         expert_pole_ids: [],
+        is_bailleur: false,
+        bailleur_pole_ids: [],
       };
       if (newRole === "superuser") { update.is_superuser = true; update.is_staff = true; }
       else if (newRole === "admin_crasc") { update.is_staff = true; }
@@ -122,6 +133,16 @@ export default function UtilisateursPage() {
     }
   };
 
+  // Un compte est « dormant » s'il n'a jamais servi ou s'il n'a plus été
+  // utilisé depuis 3 mois. Le compteur « Inactifs » restait à zéro tant qu'il
+  // ne regardait que la désactivation manuelle, que personne n'utilise.
+  const SEUIL_DORMANT_MOIS = 3;
+  const limiteDormant = Date.now() - SEUIL_DORMANT_MOIS * 30 * 24 * 60 * 60 * 1000;
+  const estDormant = (user: IUser) =>
+    !user.last_login || new Date(user.last_login).getTime() < limiteDormant;
+  const comptesDesactives = users.filter((u) => !u.is_active).length;
+  const comptesDormants = users.filter(estDormant).length;
+
   // Filter users
   const filteredUsers = users.filter((user) => {
     const searchLower = searchQuery.toLowerCase();
@@ -133,7 +154,8 @@ export default function UtilisateursPage() {
 
     const matchStatus = !selectedStatus ||
       (selectedStatus === "active" && user.is_active) ||
-      (selectedStatus === "inactive" && !user.is_active);
+      (selectedStatus === "inactive" && !user.is_active) ||
+      (selectedStatus === "dormant" && estDormant(user));
 
     const matchRole = !selectedRole || getUserRole(user) === selectedRole;
 
@@ -314,8 +336,10 @@ export default function UtilisateursPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-500 mb-1">Utilisateurs Inactifs</p>
-                <p className="text-3xl font-bold text-orange-600">
-                  {users.filter((u) => !u.is_active).length}
+                <p className="text-3xl font-bold text-orange-600">{comptesDormants}</p>
+                <p className="text-xs text-gray-400 mt-1">
+                  sans connexion depuis {SEUIL_DORMANT_MOIS} mois · {comptesDesactives} désactivé
+                  {comptesDesactives > 1 ? "s" : ""}
                 </p>
               </div>
               <div className="bg-orange-100 p-3 rounded-lg">
@@ -365,7 +389,8 @@ export default function UtilisateursPage() {
               >
                 <option value="">Tous les statuts</option>
                 <option value="active">Actifs</option>
-                <option value="inactive">Inactifs</option>
+                <option value="inactive">Désactivés</option>
+                <option value="dormant">Sans connexion depuis 3 mois</option>
               </select>
             </div>
 
@@ -381,6 +406,7 @@ export default function UtilisateursPage() {
                 <option value="admin_crasc">Admin CRASC</option>
                 <option value="redacteur">Rédacteur</option>
                 <option value="expert">Expert des pôles</option>
+                <option value="bailleur">Bailleur d&apos;un pôle</option>
                 <option value="osc">Utilisateur OSC</option>
                 <option value="utilisateur">Utilisateur</option>
               </select>
@@ -464,6 +490,7 @@ export default function UtilisateursPage() {
                             <option value="admin_crasc">Admin CRASC</option>
                             <option value="redacteur">Rédacteur</option>
                             <option value="expert">Expert des pôles</option>
+                            <option value="bailleur">Bailleur d&apos;un pôle</option>
                             <option value="utilisateur">Utilisateur</option>
                           </select>
                           {updatingRoleId === user.id && (
@@ -492,7 +519,12 @@ export default function UtilisateursPage() {
                               Expert des pôles
                             </span>
                           )}
-                          {!user.is_staff && !user.is_superuser && !user.is_redacteur && !user.is_expert && (
+                          {user.is_bailleur && !user.is_staff && !user.is_superuser && !user.is_redacteur && !user.is_expert && (
+                            <span className="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
+                              Bailleur
+                            </span>
+                          )}
+                          {!user.is_staff && !user.is_superuser && !user.is_redacteur && !user.is_expert && !user.is_bailleur && (
                             <span className="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700">
                               {user.osc_id ? "Utilisateur OSC" : "Utilisateur"}
                             </span>
@@ -663,6 +695,8 @@ export default function UtilisateursPage() {
                       ? "Rédacteur"
                       : selectedUser.is_expert
                       ? "Expert des pôles"
+                      : selectedUser.is_bailleur
+                      ? "Bailleur d'un pôle"
                       : "Utilisateur"}
                   </p>
                 </div>
@@ -707,6 +741,18 @@ export default function UtilisateursPage() {
                       </p>
                       <p className="text-gray-900">
                         {formatDate(selectedUser.date_joined)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-lg">
+                    <Clock className="w-5 h-5 text-[#2a591d] mt-0.5" />
+                    <div>
+                      <p className="text-sm font-semibold text-gray-700">
+                        Dernière connexion
+                      </p>
+                      <p className="text-gray-900">
+                        {selectedUser.last_login ? formatDate(selectedUser.last_login) : "Jamais connecté"}
                       </p>
                     </div>
                   </div>

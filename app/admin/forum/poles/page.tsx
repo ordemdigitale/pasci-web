@@ -52,7 +52,9 @@ export default function AdminForumPolesPage() {
   const isCrascAdmin = !!user?.is_staff && !user?.is_superuser && !!user?.crasc_id;
   // L'expert ne voit que les pôles qu'il anime, sans les actions de gestion
   const isExpert = !!user?.is_expert && !user?.is_staff && !user?.is_superuser;
-  const peutGerer = !isCrascAdmin && !isExpert;
+  // Bailleur : consultation seule, limitée aux pôles qui lui sont rattachés
+  const isBailleur = !!user?.is_bailleur && !user?.is_staff && !user?.is_superuser && !isExpert;
+  const peutGerer = !isCrascAdmin && !isExpert && !isBailleur;
   const [poles, setPoles] = useState<IPoleConcertation[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -73,7 +75,7 @@ export default function AdminForumPolesPage() {
   useEffect(() => {
     fetchPoles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isExpert]);
+  }, [isExpert, isBailleur]);
 
   async function handleFusion() {
     if (!fusionSource || !fusionCible) return;
@@ -133,11 +135,12 @@ export default function AdminForumPolesPage() {
     setLoading(true);
     try {
       // Fetch all poles including inactive (admin view)
-      const res = await fetchWithAuth(API_ENDPOINTS.forum.poles + (isExpert ? "?limit=100" : "?limit=100&include_inactive=true"));
+      const res = await fetchWithAuth(API_ENDPOINTS.forum.poles + (isExpert || isBailleur ? "?limit=100" : "?limit=100&include_inactive=true"));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const liste: IPoleConcertation[] = Array.isArray(data) ? data : [];
-      setPoles(isExpert ? liste.filter((p) => user?.expert_pole_ids?.includes(p.id)) : liste);
+      const mesPoles = isExpert ? user?.expert_pole_ids : isBailleur ? user?.bailleur_pole_ids : null;
+      setPoles(mesPoles ? liste.filter((p) => mesPoles.includes(p.id)) : liste);
     } catch (err) {
       console.error(err);
     } finally {
@@ -201,7 +204,11 @@ export default function AdminForumPolesPage() {
               Pôles de concertation
             </h1>
             <p className="text-gray-600">
-              {isExpert ? "Animez les discussions des pôles qui vous sont confiés" : "Gérez les pôles du forum collaboratif"}
+              {isExpert
+                ? "Animez les discussions des pôles qui vous sont confiés"
+                : isBailleur
+                ? "Suivez les pôles qui vous sont rattachés"
+                : "Gérez les pôles du forum collaboratif"}
             </p>
           </div>
           {peutGerer && (

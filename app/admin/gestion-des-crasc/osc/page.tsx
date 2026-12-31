@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import OscEvaluationBadge from "@/components/osc/OscEvaluationBadge";
 import { GROUPES_TRI_OSC, libelleChampTri, valeurChamp } from "@/lib/osc-tri";
 import { CATEGORIE_OPTIONS, useOscFiltres } from "@/lib/osc-filtres";
-import { useDomainesPrioritaires } from "@/lib/osc-domaines";
+import { domainesUniques, useDomainesPrioritaires } from "@/lib/osc-domaines";
 import OscEtiquettes from "@/components/osc/OscEtiquettes";
 import RechercheAvanceeOsc, { ajouterFiltresAvances, FILTRES_AVANCES_VIDES, type CleFiltreAvance, type FiltresAvances } from "@/components/osc/RechercheAvanceeOsc";
 
@@ -77,7 +77,8 @@ export default function AdminOscPage() {
   const [faitiere, setFaitiere] = useState("");
   const domainesPoles = useDomainesPrioritaires();
   const { domaines: domainesUtilises } = useOscFiltres();
-  const domaines = Array.from(new Set([...domainesPoles.map((d) => d.value), ...domainesUtilises])).sort((x, y) => x.localeCompare(y, "fr"));
+  // Pôles + domaines réellement saisis, sans doublon d'écriture (« Éducation » / « education »)
+  const domaines = domainesUniques([...domainesPoles.map((d) => d.value), ...domainesUtilises]);
   const [avances, setAvances] = useState<FiltresAvances>(FILTRES_AVANCES_VIDES);
   // Pôle de concertation : critère demandé pour trier avant d'exporter
   const [poleId, setPoleId] = useState("");

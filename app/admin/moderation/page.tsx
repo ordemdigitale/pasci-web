@@ -5,6 +5,7 @@ import { fetchWithAuth } from "@/lib/auth";
 import { CheckCircle, XCircle, Loader2, Newspaper, Briefcase, BookOpen, FolderOpen, AlertCircle, Eye, Building2, FileText, X } from "lucide-react";
 import Link from "next/link";
 import { lecteurVideo } from "@/lib/medias-accueil";
+import { useAuth } from "@/contexts/AuthContext";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -93,6 +94,10 @@ interface MotifRejet {
 }
 
 export default function AdminModerationPage() {
+  const { user } = useAuth();
+  // Le point focal (rédacteur CRASC) peut rejeter un article de son CRASC ;
+  // la mise en ligne reste au CRASC.
+  const peutPublier = !!(user?.is_staff || user?.is_superuser);
   const [items, setItems] = useState<ItemEnAttente[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -306,14 +311,16 @@ export default function AdminModerationPage() {
                         Voir
                       </Link>
                     )}
-                    <button
-                      onClick={() => handleAction(item, "publie")}
-                      disabled={busy}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
-                    >
-                      {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                      Approuver
-                    </button>
+                    {peutPublier && (
+                      <button
+                        onClick={() => handleAction(item, "publie")}
+                        disabled={busy}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+                      >
+                        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                        Approuver
+                      </button>
+                    )}
                     <button
                       onClick={() => handleAction(item, "rejete")}
                       disabled={busy}

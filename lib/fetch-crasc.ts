@@ -268,7 +268,7 @@ export async function fetchEvenements(crasc_id?: number, a_venir = true): Promis
 
 // Create an event (requires auth token)
 export async function createEvenement(
-  data: { title: string; description?: string; date_debut: string; date_fin?: string; lieu?: string; statut?: string; crasc_id?: number },
+  data: { title: string; description?: string; date_debut: string; date_fin?: string; lieu?: string; statut?: string; crasc_id?: number; osc_id?: number },
   token: string
 ): Promise<IEvenement> {
   const response = await fetch(`${API_BASE_URL}/api/v1/crasc/evenement`, {
@@ -314,8 +314,12 @@ export async function deleteEvenement(id: number, token: string): Promise<void> 
 }
 
 // Fetch videos for a CRASC
-export async function fetchCrascVideos(crasc_id: number): Promise<ICrascVideo[]> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/crasc/video?crasc_id=${crasc_id}`, {
+/** Vidéos publiées d'un CRASC, ou de tous les CRASC si `crasc_id` est omis. */
+export async function fetchCrascVideos(crasc_id?: number): Promise<ICrascVideo[]> {
+  const url = crasc_id
+    ? `${API_BASE_URL}/api/v1/crasc/video?crasc_id=${crasc_id}`
+    : `${API_BASE_URL}/api/v1/crasc/video`;
+  const response = await fetch(url, {
     cache: "no-store"
   });
   if (!response.ok) throw new Error("Échec du chargement des vidéos");
@@ -324,7 +328,7 @@ export async function fetchCrascVideos(crasc_id: number): Promise<ICrascVideo[]>
 
 // Create a CRASC video (requires auth token)
 export async function createCrascVideo(
-  data: { crasc_id: number; titre: string; url: string; description?: string; ordre?: number },
+  data: { crasc_id: number; titre: string; url: string; description?: string; ordre?: number; osc_id?: number | null },
   token: string
 ): Promise<ICrascVideo> {
   const response = await fetch(`${API_BASE_URL}/api/v1/crasc/video`, {
@@ -342,7 +346,7 @@ export async function createCrascVideo(
 // Update a CRASC video (requires auth token)
 export async function updateCrascVideo(
   id: number,
-  data: { titre?: string; url?: string; description?: string; ordre?: number },
+  data: { titre?: string; url?: string; description?: string; ordre?: number; osc_id?: number | null },
   token: string
 ): Promise<ICrascVideo> {
   const response = await fetch(`${API_BASE_URL}/api/v1/crasc/video/${id}`, {

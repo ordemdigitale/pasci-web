@@ -50,7 +50,7 @@ export interface NewsFilters {
 
 /** Liste paginée du back-office (toutes les actualités, avec leur état de validation). */
 export interface NewsAdminListe {
-  items: (INews & { statut_publication: "publie" | "en_attente" | "rejete" })[];
+  items: (INews & { statut_publication: "publie" | "en_attente" | "rejete" | "depublie" })[];
   total: number;
   page: number;
   size: number;
@@ -258,6 +258,22 @@ export const newsService = {
     if (filtres.statut_publication) params.set("statut_publication", filtres.statut_publication);
     const response = await fetchWithAuth(`${API_URL}/news/admin/liste?${params.toString()}`);
     if (!response.ok) throw new Error("Impossible de charger les actualités");
+    return response.json();
+  },
+
+  /**
+   * Retirer un article de la publication, ou le remettre en ligne.
+   * Dépublier n'est pas rejeter : aucun motif n'est demandé et l'auteur
+   * n'est pas prévenu par courriel.
+   */
+  async changerPublication(slug: string, action: "depublier" | "republier"): Promise<INews> {
+    const response = await fetchWithAuth(`${API_URL}/news/${slug}/publication?action=${action}`, {
+      method: "PATCH",
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || "Impossible de changer l'état de publication");
+    }
     return response.json();
   },
 

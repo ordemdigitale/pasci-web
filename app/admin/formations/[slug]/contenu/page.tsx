@@ -72,6 +72,8 @@ export default function FormationContenuPage() {
 
   const [formationTitle, setFormationTitle] = useState("");
   const [noteMinimale, setNoteMinimale] = useState(70);
+  // Document délivré : un certificat ou un diplôme exige une évaluation
+  const [documentDelivre, setDocumentDelivre] = useState<string | null>(null);
   const [modules, setModules] = useState<Module[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set());
@@ -118,6 +120,7 @@ export default function FormationContenuPage() {
         const f = await formRes.json();
         setFormationTitle(f.title);
         if (typeof f.note_minimale === "number") setNoteMinimale(f.note_minimale);
+        setDocumentDelivre(f.document_delivre ?? null);
       }
       if (modsRes.ok) {
         const mods = await modsRes.json();
@@ -583,7 +586,7 @@ export default function FormationContenuPage() {
 
       <div className="mt-10 space-y-6">
         <GestionSupports slug={slug} />
-        <GestionEvaluation slug={slug} noteInitiale={noteMinimale} />
+        <GestionEvaluation slug={slug} noteInitiale={noteMinimale} documentDelivre={documentDelivre} />
       </div>
     </div>
   );

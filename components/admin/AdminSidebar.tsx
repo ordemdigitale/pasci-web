@@ -57,7 +57,9 @@ export default function AdminSidebar({
   const pathname = usePathname();
   const { user } = useAuth();
   const isExpert = !!user?.is_expert && !user?.is_staff && !user?.is_superuser && !user?.is_redacteur;
-  const isOscUser = !!user?.osc_id && !user?.is_staff && !user?.is_superuser && !isExpert;
+  // Bailleur : consultation des pôles qui lui sont rattachés, rien d'autre
+  const isBailleur = !!user?.is_bailleur && !user?.is_staff && !user?.is_superuser && !user?.is_redacteur && !isExpert;
+  const isOscUser = !!user?.osc_id && !user?.is_staff && !user?.is_superuser && !isExpert && !isBailleur;
   const isCrascAdmin = !!user?.is_staff && !user?.is_superuser && !!user?.crasc_id;
   const isRedacteurCrasc = !!user?.is_redacteur && !!user?.crasc_id && !user?.is_staff && !user?.is_superuser;
   const isRedacteur = !!user?.is_redacteur && !user?.crasc_id && !user?.is_staff && !user?.is_superuser;
@@ -211,7 +213,13 @@ export default function AdminSidebar({
     },
   ];
 
-  const navItems = isExpert
+  const navItems = isBailleur
+    ? [
+        ...allNavItems.filter((item) => item.href === "/admin"),
+        { icon: <MessageSquare size={20} />, label: "Pôles suivis", href: "/admin/forum/poles" } as NavItem,
+        { icon: <Settings size={20} />, label: "Paramètres", href: "/admin/profile" } as NavItem,
+      ]
+    : isExpert
     ? [
         ...allNavItems.filter((item) => !!user?.osc_id && (item.href === "/admin" || item.href === "/admin/mon-osc")),
         { icon: <MessageSquare size={20} />, label: "Mes pôles", href: "/admin/forum/poles" } as NavItem,
@@ -258,6 +266,8 @@ export default function AdminSidebar({
             }
             return item;
           }),
+        // Modération : le point focal y rejette les articles de son CRASC
+        { icon: <ShieldAlert size={20} />, label: "Modération", href: "/admin/moderation", badge: pendingCount } as NavItem,
         // Recherche (avancée) dans les OSC de son CRASC, en lecture seule
         { icon: <Users size={20} />, label: "OSC de mon CRASC", href: "/admin/gestion-des-crasc/osc" } as NavItem,
         { icon: <Settings size={20} />, label: "Paramètres", href: "/admin/profile" } as NavItem,

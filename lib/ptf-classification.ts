@@ -26,6 +26,10 @@ export interface TaskForce {
   slug: string;
   thematique: string;
   description?: string | null;
+  /** Mêmes descripteurs que les task forces d'OSC : zone couverte et pôle */
+  zone?: string | null;
+  pole_id?: number | null;
+  pole_nom?: string | null;
   ordre: number;
   actif: boolean;
   membres: MembreTaskForce[];

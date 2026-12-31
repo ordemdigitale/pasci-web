@@ -137,6 +137,12 @@ export default function RechercheAvanceeOsc({
     { cle: "annee_creation", label: "Année de création", icone: Filter, placeholder: "Toutes les années", options: enOptions(disponibles.annees_creation) },
   ];
   const visibles = champs.filter((c) => !champsMasques.includes(c.cle));
+  // L'annonce reprend les critères réellement proposés : elle citait
+  // « Documents de formalisation » alors que ce critère pouvait être masqué
+  // parce qu'il est déjà proposé ailleurs sur la page.
+  const annonce = visibles.length
+    ? `${visibles.slice(0, 4).map((c) => c.label).join(", ")}${visibles.length > 4 ? "…" : ""}`
+    : "Aucun critère supplémentaire";
 
   return (
     <div className="rounded-xl border-2 border-dashed border-[#E05017]/40 bg-orange-50/40">
@@ -149,9 +155,7 @@ export default function RechercheAvanceeOsc({
           <SlidersHorizontal className="h-5 w-5 text-[#E05017]" />
           <span>
             <span className="block font-bold text-gray-900">Recherche avancée</span>
-            <span className="block text-xs text-gray-500">
-              Documents de formalisation, barème de notation, couverture, gouvernance…
-            </span>
+            <span className="block text-xs text-gray-500">{annonce}</span>
           </span>
         </span>
         <span className="flex items-center gap-2">

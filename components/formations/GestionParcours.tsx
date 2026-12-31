@@ -192,7 +192,16 @@ interface Brouillon {
 
 const VIDE: Brouillon = { enonce: "", choix: ["", ""], bonnes_reponses: [] };
 
-export function GestionEvaluation({ slug, noteInitiale }: { slug: string; noteInitiale: number }) {
+export function GestionEvaluation({
+  slug,
+  noteInitiale,
+  documentDelivre,
+}: {
+  slug: string;
+  noteInitiale: number;
+  /** attestation | certificat | diplome | neant — conditionne la délivrance */
+  documentDelivre?: string | null;
+}) {
   const [questions, setQuestions] = useState<QuestionAdmin[]>([]);
   const [note, setNote] = useState(noteInitiale);
   const [noteEnregistree, setNoteEnregistree] = useState(false);
@@ -286,6 +295,10 @@ export function GestionEvaluation({ slug, noteInitiale }: { slug: string; noteIn
     if (res.ok) setQuestions((prev) => prev.filter((q) => q.id !== id));
   }
 
+  // Un certificat ou un diplôme s'obtient par l'évaluation (voir
+  // app/services/formation_acces.py) : sans question, rien n'est délivré.
+  const exigeEvaluation = documentDelivre === "certificat" || documentDelivre === "diplome";
+
   const formulaire = (
     <div className="space-y-3 bg-gray-50 rounded-lg p-4 border border-gray-200">
       <textarea
@@ -351,8 +364,16 @@ export function GestionEvaluation({ slug, noteInitiale }: { slug: string; noteIn
       </h2>
       <p className="text-sm text-gray-500 mt-1 mb-4">
         QCM proposé au participant après toutes les leçons. Le certificat n&apos;est délivré qu&apos;en cas de réussite.
-        Sans question, le certificat est délivré dès que toutes les leçons sont vues.
+        Une attestation de participation, elle, s&apos;obtient dès que toutes les leçons sont vues.
       </p>
+
+      {exigeEvaluation && questions.length === 0 && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Cette formation délivre un {documentDelivre === "diplome" ? "diplôme" : "certificat"} :
+          tant qu&apos;aucune question n&apos;est enregistrée, aucun document ne sera délivré.
+          Ajoutez au moins une question ci-dessous.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
         <label htmlFor="note-minimale" className="text-gray-700">Note minimale de réussite</label>

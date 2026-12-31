@@ -30,7 +30,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import {
-  getFormationBySlug, inscrireFormation, verifierCertificat, IFormation,
+  getFormationBySlug, inscrireFormation, verifierCertificat, getPlacesFormation,
+  type PlacesFormation, IFormation,
   MODES_FORMATION, DOCUMENTS_DELIVRES, libelleFiche, modeFormation,
   creneauHoraire,
 } from '@/lib/fetch-formations';
@@ -107,6 +108,9 @@ export default function FormationDetailPage() {
   const [inscriptionOrganisation, setInscriptionOrganisation] = useState("");
   const [inscriptionZoneCrasc, setInscriptionZoneCrasc] = useState("");
   const [inscriptionResidence, setInscriptionResidence] = useState<"resident" | "non_resident" | "">("");
+  // Formation hybride : mode suivi, limité aux modes dont le quota n'est pas atteint
+  const [places, setPlaces] = useState<PlacesFormation | null>(null);
+  const [modeParticipation, setModeParticipation] = useState<"presentiel" | "en_ligne" | "">("");
   const [inscribing, setInscribing] = useState(false);
   const [inscriptionSuccess, setInscriptionSuccess] = useState(false);
   const [inscriptionError, setInscriptionError] = useState("");
@@ -246,6 +250,14 @@ export default function FormationDetailPage() {
     }
     load();
 
+    // Places restantes par mode : conditionne les options d'inscription
+    getPlacesFormation(formationSlug)
+      .then((data) => {
+        setPlaces(data);
+        if (data && data.modes_ouverts.length === 1) setModeParticipation(data.modes_ouverts[0]);
+      })
+      .catch(() => {});
+
     fetch(`${API_BASE_URL}/api/v1/config/payment-numbers`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { wave_number?: string; orange_money_number?: string } | null) => {
@@ -267,6 +279,7 @@ export default function FormationDetailPage() {
         organisation: inscriptionOrganisation.trim() || undefined,
         zone_crasc: inscriptionZoneCrasc || undefined,
         residence: inscriptionResidence || undefined,
+        mode_participation: modeParticipation || undefined,
       });
       if (formation?.type === "payante") {
         // Paiement manuel : afficher les instructions de paiement
@@ -992,6 +1005,54 @@ export default function FormationDetailPage() {
                         ))}
                       </select>
                     </div>
+                    {/* Formation hybride : le présentiel disparaît une fois son quota atteint */}
+                    {places?.mode === "hybride" && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                          Mode de participation <span className="text-red-500">*</span>
+                        </label>
+                        <div className="space-y-1.5">
+                          {([
+                            { valeur: "presentiel", libelle: "En présentiel", detail: places.presentiel },
+                            { valeur: "en_ligne", libelle: "En ligne", detail: places.en_ligne },
+                          ] as const)
+                            .filter((choix) => choix.detail.ouvert)
+                            .map((choix) => (
+                              <label
+                                key={choix.valeur}
+                                className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer text-sm ${
+                                  modeParticipation === choix.valeur
+                                    ? "border-[#E05017] bg-[#E05017]/5"
+                                    : "border-gray-300 hover:bg-gray-50"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="mode_participation"
+                                  required
+                                  checked={modeParticipation === choix.valeur}
+                                  onChange={() => setModeParticipation(choix.valeur)}
+                                  className="mt-0.5 accent-[#E05017]"
+                                />
+                                <span>
+                                  <span className="font-semibold text-gray-800">{choix.libelle}</span>
+                                  {choix.detail.restantes != null && (
+                                    <span className="block text-xs text-gray-500">
+                                      {choix.detail.restantes} place{choix.detail.restantes > 1 ? "s" : ""} restante
+                                      {choix.detail.restantes > 1 ? "s" : ""}
+                                    </span>
+                                  )}
+                                </span>
+                              </label>
+                            ))}
+                        </div>
+                        {!places.presentiel.ouvert && places.en_ligne.ouvert && (
+                          <p className="mt-1.5 text-xs text-amber-700">
+                            Les places en présentiel sont épuisées : seule la participation en ligne reste possible.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {/* Résidence : tarif et logistique dépendent de la ville d'habitation */}
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-1">

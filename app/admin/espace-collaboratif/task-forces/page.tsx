@@ -212,7 +212,11 @@ export default function TaskForcesOscPage() {
   async function enregistrer() {
     if (!brouillon) return;
     setErreur("");
-    if (!brouillon.nom.trim()) { setErreur("Le nom de la task force est obligatoire."); return; }
+    // Même règle que les task forces de PTF (/admin/task-forces)
+    if (brouillon.nom.trim().length < 3 || brouillon.thematique.trim().length < 2) {
+      setErreur("Renseignez le nom (3 caractères minimum) et la thématique.");
+      return;
+    }
 
     setEnvoi(true);
     try {

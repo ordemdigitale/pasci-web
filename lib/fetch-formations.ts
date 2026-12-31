@@ -193,6 +193,8 @@ export interface DetailsInscription {
   zone_crasc?: string;
   /** resident : habite la ville où se tient la formation */
   residence?: "resident" | "non_resident";
+  /** Formation hybride : présentiel ou en ligne */
+  mode_participation?: "presentiel" | "en_ligne";
 }
 
 export async function inscrireFormation(
@@ -215,6 +217,7 @@ export async function inscrireFormation(
         organisation: details?.organisation || null,
         zone_crasc: details?.zone_crasc || null,
         residence: details?.residence || null,
+        mode_participation: details?.mode_participation || null,
       }),
     }
   );
@@ -222,6 +225,32 @@ export async function inscrireFormation(
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || "Erreur lors de l'inscription.");
   }
+  return response.json();
+}
+
+/** Détail d'un mode de participation (places restantes). */
+export interface PlacesMode {
+  maximum: number | null;
+  pris: number;
+  restantes: number | null;
+  ouvert: boolean;
+}
+
+export interface PlacesFormation {
+  mode: string | null;
+  presentiel: PlacesMode;
+  en_ligne: PlacesMode;
+  modes_ouverts: ("presentiel" | "en_ligne")[];
+  complet: boolean;
+}
+
+/**
+ * Places restantes par mode : le formulaire d'inscription ne propose que les
+ * modes encore ouverts (présentiel complet → seule l'option en ligne reste).
+ */
+export async function getPlacesFormation(slug: string): Promise<PlacesFormation | null> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/formations/${slug}/places`, { cache: "no-store" });
+  if (!response.ok) return null;
   return response.json();
 }
 

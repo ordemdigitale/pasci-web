@@ -8,10 +8,42 @@ import {
   ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Tag, Trash2,
   Edit, AlertTriangle, Newspaper, Users, Wallet, Calendar, FileText,
   BarChart2, CheckCircle, XCircle, UserPlus, KeyRound, UserX, Eye, EyeOff,
+  History, Award, AlertCircle, Activity, ClipboardCheck,
 } from "lucide-react";
 import { getToken } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { categorieLabel } from "@/lib/osc-filtres";
+
+/** Fiche de suivi renvoyée par GET /crasc/osc/{slug}/historique. */
+interface BonnePratique {
+  critere: string;
+  libelle: string;
+  points: number;
+  etat: "acquis" | "manquant";
+  detail: string | null;
+  depuis: string | null;
+  validite_mois: number | null;
+  signalement: "manquant" | "non_mis_a_jour" | null;
+  historique: { etat: string; detail: string | null; constate_le: string; auteur: string | null }[];
+}
+
+interface VoletDynamisme {
+  libelle: string;
+  points: number;
+  maximum: number;
+  actes: number;
+  plafond_mensuel: number | null;
+}
+
+interface SuiviOsc {
+  publications: { type: string; titre: string; statut: string; date: string; lien: string | null }[];
+  bonnes_pratiques: BonnePratique[];
+  a_signaler: string[];
+  notation: {
+    bareme: { score: number; maximum: number };
+    dynamisme: { total: number; maximum: number; mois_observes: number; detail: Record<string, VoletDynamisme> };
+  };
+}
 
 interface IOscDetail {
   id: number; name: string; slug: string;
@@ -129,6 +161,8 @@ export default function OscDetailPage() {
   const [userFormError, setUserFormError] = useState<string | null>(null);
   const [userFormLoading, setUserFormLoading] = useState(false);
   const [removingUser, setRemovingUser] = useState(false);
+  // Fiche de suivi : publications, bonnes pratiques et notation
+  const [suivi, setSuivi] = useState<SuiviOsc | null>(null);
 
   useEffect(() => {
     const fetchOsc = async () => {
@@ -160,6 +194,20 @@ export default function OscDetailPage() {
     };
     if (oscSlug) fetchOscUser();
   }, [oscSlug]);
+
+  useEffect(() => {
+    if (!oscSlug) return;
+    fetch(`${API_BASE_URL}/api/v1/crasc/osc/${oscSlug}/historique`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: SuiviOsc | null) => setSuivi(data))
+      .catch(() => {});
+  }, [oscSlug]);
+
+  const dateCourte = (valeur: string | null) =>
+    valeur ? new Date(valeur).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -484,15 +532,181 @@ export default function OscDetailPage() {
           )}
         </div>
 
-        {/* Actualités */}
-        {osc.news_items && osc.news_items.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
-            <div className="flex items-center gap-3">
-              <Newspaper className="w-5 h-5 text-blue-600" />
-              <h2 className="text-lg font-bold text-gray-900">{osc.news_items.length} actualité(s) publiée(s)</h2>
+        {/* Diagnostic OCD : accès au questionnaire d'évaluation */}
+        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 flex flex-wrap items-center gap-4">
+          <ClipboardCheck className="w-5 h-5 text-[#2a591d]" />
+          <div className="flex-1 min-w-[220px]">
+            <h2 className="text-lg font-bold text-gray-900">Diagnostic des capacités organisationnelles</h2>
+            <p className="text-sm text-gray-500">
+              30 questions en 6 domaines : gouvernance, administration, finances, ressources humaines,
+              suivi-évaluation, partenariats.
+            </p>
+          </div>
+          <Link
+            href={`/admin/gestion-des-crasc/osc/${oscSlug}/ocd`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#2a591d] text-white rounded-lg text-sm font-bold hover:bg-[#3d7a28]"
+          >
+            Ouvrir le diagnostic
+          </Link>
+        </div>
+
+        {/* Notation : barème sur 20 et score de dynamisme */}
+        {suivi && (
+          <div className="grid md:grid-cols-2 gap-6 mb-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Award className="w-5 h-5 text-[#2a591d]" />
+                <h2 className="text-lg font-bold text-gray-900">Barème de formalisation</h2>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">
+                {suivi.notation.bareme.score}
+                <span className="text-base font-semibold text-gray-400"> / {suivi.notation.bareme.maximum}</span>
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Pièces fournies : formalisation, siège, plan d&apos;action, rapports, manuel, adhésion.
+              </p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Activity className="w-5 h-5 text-[#E05017]" />
+                <h2 className="text-lg font-bold text-gray-900">Dynamisme</h2>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">
+                {suivi.notation.dynamisme.total}
+                <span className="text-base font-semibold text-gray-400"> / {suivi.notation.dynamisme.maximum}</span>
+              </p>
+              <p className="text-xs text-gray-500 mt-1 mb-3">
+                Actes des {suivi.notation.dynamisme.mois_observes} derniers mois, avec plafond mensuel.
+              </p>
+              <div className="space-y-1.5">
+                {Object.entries(suivi.notation.dynamisme.detail).map(([cle, volet]) => (
+                  <div key={cle}>
+                    <div className="flex items-center justify-between text-xs text-gray-600">
+                      <span>{volet.libelle}</span>
+                      <span className="font-semibold text-gray-800">
+                        {volet.points} / {volet.maximum}
+                        <span className="text-gray-400"> · {volet.actes} acte{volet.actes > 1 ? "s" : ""}</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#E05017]"
+                        style={{ width: `${Math.min(100, (volet.points / volet.maximum) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
+
+        {/* Bonnes pratiques : état, ancienneté et signalements */}
+        {suivi && (
+          <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <BarChart2 className="w-5 h-5 text-[#2a591d]" />
+              <h2 className="text-lg font-bold text-gray-900">Bonnes pratiques</h2>
+              {suivi.a_signaler.length > 0 && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-1">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  {suivi.a_signaler.length} élément{suivi.a_signaler.length > 1 ? "s" : ""} à régulariser
+                </span>
+              )}
+            </div>
+            <div className="space-y-2">
+              {suivi.bonnes_pratiques.map((pratique) => (
+                <div
+                  key={pratique.critere}
+                  className={`rounded-lg border p-3 ${
+                    pratique.signalement === "manquant"
+                      ? "border-red-200 bg-red-50"
+                      : pratique.signalement === "non_mis_a_jour"
+                      ? "border-amber-200 bg-amber-50"
+                      : "border-gray-200"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    {pratique.etat === "acquis" ? (
+                      <CheckCircle className="w-4 h-4 text-green-600" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-500" />
+                    )}
+                    <span className="font-semibold text-gray-900 text-sm">{pratique.libelle}</span>
+                    <span className="text-xs text-gray-400">{pratique.points} pt{pratique.points > 1 ? "s" : ""}</span>
+                    {pratique.detail && <span className="text-xs text-gray-600">· {pratique.detail}</span>}
+                    {pratique.signalement === "manquant" && (
+                      <span className="text-xs font-bold text-red-700">Manquant</span>
+                    )}
+                    {pratique.signalement === "non_mis_a_jour" && (
+                      <span className="text-xs font-bold text-amber-700">
+                        Non mis à jour depuis plus de {pratique.validite_mois} mois
+                      </span>
+                    )}
+                    {pratique.depuis && (
+                      <span className="text-xs text-gray-400 ml-auto">Depuis le {dateCourte(pratique.depuis)}</span>
+                    )}
+                  </div>
+                  {pratique.historique.length > 1 && (
+                    <ul className="mt-2 ml-6 text-xs text-gray-500 space-y-0.5">
+                      {pratique.historique.slice(0, 5).map((ligne, i) => (
+                        <li key={i}>
+                          {dateCourte(ligne.constate_le)} — {ligne.etat === "acquis" ? "acquis" : "manquant"}
+                          {ligne.detail ? ` (${ligne.detail})` : ""}
+                          {ligne.auteur ? ` · ${ligne.auteur}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-400 mt-3">
+              L&apos;historique se remplit à chaque enregistrement de la fiche : seule une valeur qui
+              change ajoute une ligne.
+            </p>
+          </div>
+        )}
+
+        {/* Historique de publication */}
+        <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
+          <div className="flex items-center gap-3 mb-4">
+            <History className="w-5 h-5 text-blue-600" />
+            <h2 className="text-lg font-bold text-gray-900">
+              Historique de publication
+              <span className="ml-2 text-sm font-normal text-gray-500">
+                {suivi ? `${suivi.publications.length} élément${suivi.publications.length > 1 ? "s" : ""}` : "…"}
+              </span>
+            </h2>
+          </div>
+          {!suivi ? (
+            <p className="text-sm text-gray-400">Chargement…</p>
+          ) : suivi.publications.length === 0 ? (
+            <p className="text-sm text-gray-500">Cette OSC n&apos;a encore rien publié.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {suivi.publications.map((publication, i) => (
+                <li key={i} className="py-2 flex flex-wrap items-center gap-2 text-sm">
+                  {publication.type === "actualite" ? (
+                    <Newspaper className="w-4 h-4 text-blue-600" />
+                  ) : (
+                    <Calendar className="w-4 h-4 text-[#2a591d]" />
+                  )}
+                  <span className="flex-1 text-gray-900">
+                    {publication.lien ? (
+                      <Link href={publication.lien} className="hover:underline">{publication.titre}</Link>
+                    ) : (
+                      publication.titre
+                    )}
+                  </span>
+                  <span className="text-xs text-gray-500">{publication.statut}</span>
+                  <span className="text-xs text-gray-400">{dateCourte(publication.date)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         {peutModifier && (<>
         {/* Compte utilisateur OSC */}

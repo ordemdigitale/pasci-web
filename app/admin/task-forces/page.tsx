@@ -13,23 +13,38 @@ interface PtfMini {
   categorie?: string | null;
 }
 
+interface Pole {
+  id: number;
+  name: string;
+}
+
 interface Brouillon {
   id?: number;
   nom: string;
   thematique: string;
   description: string;
+  /** Mêmes descripteurs que les task forces d'OSC : zone couverte et pôle */
+  zone: string;
+  pole_id: string;
   ordre: number;
   actif: boolean;
   ptf_ids: number[];
   chef_de_file_id: number | null;
 }
 
-const VIDE: Brouillon = { nom: "", thematique: "", description: "", ordre: 0, actif: true, ptf_ids: [], chef_de_file_id: null };
+/** Même découpage que les task forces de l'espace collaboratif. */
+const ZONES = ["Nord", "Sud", "Est", "Ouest", "Centre"];
+
+const VIDE: Brouillon = {
+  nom: "", thematique: "", description: "", zone: "", pole_id: "",
+  ordre: 0, actif: true, ptf_ids: [], chef_de_file_id: null,
+};
 
 /** Task forces thématiques : groupes de PTF affichés dans l'annuaire des PTF. */
 export default function TaskForcesAdminPage() {
   const [taskForces, setTaskForces] = useState<TaskForce[]>([]);
   const [ptfs, setPtfs] = useState<PtfMini[]>([]);
+  const [poles, setPoles] = useState<Pole[]>([]);
   const [chargement, setChargement] = useState(true);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -37,12 +52,14 @@ export default function TaskForcesAdminPage() {
   const [filtrePtf, setFiltrePtf] = useState("");
 
   const charger = useCallback(async () => {
-    const [tf, p] = await Promise.all([
+    const [tf, p, pol] = await Promise.all([
       fetchWithAuth(`${API_BASE}/api/v1/task-forces?tous=true`).then((r) => (r.ok ? r.json() : [])),
       fetch(`${API_BASE}/api/v1/ptf?limit=500`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${API_BASE}/api/v1/forum/poles`).then((r) => (r.ok ? r.json() : [])),
     ]);
     setTaskForces(tf);
     setPtfs(p);
+    setPoles(Array.isArray(pol) ? pol : pol?.items ?? []);
     setChargement(false);
   }, []);
 
@@ -54,7 +71,8 @@ export default function TaskForcesAdminPage() {
     setErreur("");
     setFiltrePtf("");
     setBrouillon(tf ? {
-      id: tf.id, nom: tf.nom, thematique: tf.thematique, description: tf.description || "", ordre: tf.ordre, actif: tf.actif,
+      id: tf.id, nom: tf.nom, thematique: tf.thematique, description: tf.description || "",
+      zone: tf.zone || "", pole_id: tf.pole_id ? String(tf.pole_id) : "", ordre: tf.ordre, actif: tf.actif,
       ptf_ids: tf.membres.map((m) => m.id), chef_de_file_id: tf.membres.find((m) => m.chef_de_file)?.id ?? null,
     } : { ...VIDE, ordre: taskForces.length });
   };
@@ -74,7 +92,8 @@ export default function TaskForcesAdminPage() {
     setEnvoi(true);
     setErreur("");
     try {
-      const { id, ...corps } = brouillon;
+      const { id, pole_id, zone, ...reste } = brouillon;
+      const corps = { ...reste, zone: zone || null, pole_id: pole_id ? Number(pole_id) : null };
       const res = await fetchWithAuth(`${API_BASE}/api/v1/task-forces${id ? `/${id}` : ""}`, {
         method: id ? "PUT" : "POST",
         body: JSON.stringify(corps),
@@ -120,7 +139,23 @@ export default function TaskForcesAdminPage() {
         <div className="bg-white rounded-xl border-2 border-[#E05017]/30 shadow-sm p-5 mb-8 space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <input value={brouillon.nom} onChange={(e) => setBrouillon({ ...brouillon, nom: e.target.value })} placeholder="Nom (ex. : Task force Genre) *" className={CHAMP} aria-label="Nom de la task force" />
-            <input value={brouillon.thematique} onChange={(e) => setBrouillon({ ...brouillon, thematique: e.target.value })} placeholder="Thématique (ex. : Égalité femmes-hommes) *" className={CHAMP} aria-label="Thématique" />
+            <input value={brouillon.thematique} onChange={(e) => setBrouillon({ ...brouillon, thematique: e.target.value })} placeholder="Thématique (Gouvernance, genre, climat…) *" className={CHAMP} aria-label="Thématique" />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="text-xs font-semibold text-gray-600">
+              Zone
+              <select value={brouillon.zone} onChange={(e) => setBrouillon({ ...brouillon, zone: e.target.value })} className={`mt-1 ${CHAMP}`}>
+                <option value="">Aucune (hors découpage régional)</option>
+                {ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-gray-600">
+              Pôle de rattachement
+              <select value={brouillon.pole_id} onChange={(e) => setBrouillon({ ...brouillon, pole_id: e.target.value })} className={`mt-1 ${CHAMP}`}>
+                <option value="">Aucun</option>
+                {poles.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
+              </select>
+            </label>
           </div>
           <textarea value={brouillon.description} onChange={(e) => setBrouillon({ ...brouillon, description: e.target.value })} placeholder="Description, objectifs, mode de fonctionnement…" rows={3} className={CHAMP} aria-label="Description" />
           <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -180,6 +215,10 @@ export default function TaskForcesAdminPage() {
                 <div className="flex-1 min-w-0">
                   <span className="inline-block mb-1 px-2 py-0.5 text-xs font-bold bg-[#E05017]/10 text-[#E05017] rounded-full">{tf.thematique}</span>
                   <p className="font-bold text-gray-900">{tf.nom} {!tf.actif && <span className="text-xs font-normal text-gray-500">(masquée)</span>}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {tf.zone ? `Zone ${tf.zone}` : "Sans zone"}
+                    {tf.pole_nom ? ` · pôle ${tf.pole_nom}` : ""}
+                  </p>
                   <p className="text-xs text-gray-500 mt-1">
                     {tf.membres.length} membre(s){tf.membres.find((m) => m.chef_de_file) ? ` · chef de file : ${tf.membres.find((m) => m.chef_de_file)?.name}` : ""}
                   </p>

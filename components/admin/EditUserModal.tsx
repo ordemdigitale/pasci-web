@@ -34,6 +34,8 @@ export default function EditUserModal({ isOpen, user, onClose, onSuccess }: Edit
     is_redacteur: user.is_redacteur ?? false,
     is_expert: user.is_expert ?? false,
     expert_pole_ids: user.expert_pole_ids ?? [],
+    is_bailleur: user.is_bailleur ?? false,
+    bailleur_pole_ids: user.bailleur_pole_ids ?? [],
     crasc_id: user.crasc_id ?? null,
   });
 
@@ -71,6 +73,10 @@ export default function EditUserModal({ isOpen, user, onClose, onSuccess }: Edit
     // Validation
     if (!formData.email) {
       toast.error("L'email est requis");
+      return;
+    }
+    if (formData.is_bailleur && !formData.bailleur_pole_ids?.length) {
+      toast.error("Choisissez au moins un pôle pour le bailleur");
       return;
     }
     if (formData.is_expert && !formData.expert_pole_ids?.length) {
@@ -388,6 +394,50 @@ export default function EditUserModal({ isOpen, user, onClose, onSuccess }: Edit
                                     return {
                                       ...prev,
                                       expert_pole_ids: ids.includes(p.id) ? ids.filter((i) => i !== p.id) : [...ids, p.id],
+                                    };
+                                  })
+                                }
+                                className="w-4 h-4 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                              />
+                              {p.name}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <label className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={formData.is_bailleur ?? false}
+                        onChange={() => handleCheckboxChange("is_bailleur")}
+                        className="w-5 h-5 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                      />
+                      <div>
+                        <p className="font-semibold text-gray-900">Bailleur d&apos;un pôle</p>
+                        <p className="text-sm text-gray-600">
+                          Suit les pôles qui lui sont rattachés : consulte les discussions, les membres et les activités, sans droit de modification
+                        </p>
+                      </div>
+                    </label>
+
+                    {formData.is_bailleur && (
+                      <div className="ml-2 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                        <p className="text-sm font-semibold text-gray-700 mb-2">
+                          Pôles suivis <span className="text-red-500">*</span>
+                        </p>
+                        <div className="grid sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
+                          {poles.map((p) => (
+                            <label key={p.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={formData.bailleur_pole_ids?.includes(p.id) ?? false}
+                                onChange={() =>
+                                  setFormData((prev) => {
+                                    const ids = prev.bailleur_pole_ids ?? [];
+                                    return {
+                                      ...prev,
+                                      bailleur_pole_ids: ids.includes(p.id) ? ids.filter((i) => i !== p.id) : [...ids, p.id],
                                     };
                                   })
                                 }

@@ -6,6 +6,9 @@ import { MODES_FORMATION, DOCUMENTS_DELIVRES } from "@/lib/fetch-formations";
 /** Fiche de la formation : mode, durée, document délivré, prérequis, lien visio, chronogramme, épinglage. */
 export interface FicheFormation {
   mode: string;
+  /** Quota de places par mode : vide = pas de limite sur ce mode */
+  max_presentiel: string;
+  max_en_ligne: string;
   duree_heures: string;
   document_delivre: string;
   competences_requises: string;
@@ -15,16 +18,20 @@ export interface FicheFormation {
 }
 
 export const FICHE_VIDE: FicheFormation = {
-  mode: "", duree_heures: "", document_delivre: "", competences_requises: "", lien_visio: "", chronogramme: "", is_pinned: false,
+  mode: "", max_presentiel: "", max_en_ligne: "", duree_heures: "", document_delivre: "",
+  competences_requises: "", lien_visio: "", chronogramme: "", is_pinned: false,
 };
 
 /** Valeurs initiales depuis une formation existante (page de modification). */
 export function ficheDepuis(f: {
   mode?: string | null; duree_heures?: number | null; document_delivre?: string | null;
-  competences_requises?: string | null; lien_visio?: string | null; chronogramme?: string | null; is_pinned?: boolean;
+  competences_requises?: string | null; lien_visio?: string | null; chronogramme?: string | null;
+  is_pinned?: boolean; max_presentiel?: number | null; max_en_ligne?: number | null;
 }): FicheFormation {
   return {
     mode: f.mode || "",
+    max_presentiel: f.max_presentiel != null ? String(f.max_presentiel) : "",
+    max_en_ligne: f.max_en_ligne != null ? String(f.max_en_ligne) : "",
     duree_heures: f.duree_heures != null ? String(f.duree_heures) : "",
     document_delivre: f.document_delivre || "",
     competences_requises: f.competences_requises || "",
@@ -37,6 +44,9 @@ export function ficheDepuis(f: {
 /** Une valeur vide efface le champ côté API. */
 export function ajouterFiche(fd: FormData, f: FicheFormation, avecEpinglage: boolean) {
   fd.append("mode", f.mode);
+  // Quotas par mode : seuls ceux que le mode retenu rend pertinents sont envoyés
+  fd.append("max_presentiel", f.mode === "presentiel" || f.mode === "hybride" ? f.max_presentiel.trim() : "");
+  fd.append("max_en_ligne", f.mode === "en_ligne" || f.mode === "hybride" ? f.max_en_ligne.trim() : "");
   fd.append("duree_heures", f.duree_heures.trim());
   fd.append("document_delivre", f.document_delivre);
   fd.append("competences_requises", f.competences_requises);
@@ -47,6 +57,12 @@ export function ajouterFiche(fd: FormData, f: FicheFormation, avecEpinglage: boo
 
 /** Message d'erreur si la fiche est invalide, sinon null. */
 export function erreurFiche(f: FicheFormation): string | null {
+  for (const places of [f.max_presentiel, f.max_en_ligne]) {
+    const valeur = places.trim();
+    if (valeur && !(Number.isInteger(Number(valeur)) && Number(valeur) >= 0)) {
+      return "Le nombre de places doit être un nombre entier.";
+    }
+  }
   const duree = f.duree_heures.trim().replace(",", ".");
   if (duree && !(Number(duree) >= 0)) return "La durée doit être un nombre d'heures (ex. 12 ou 2,5).";
   if (f.lien_visio.trim() && !/^https?:\/\//i.test(f.lien_visio.trim())) return "Le lien de visioconférence doit commencer par https://";
@@ -81,6 +97,43 @@ export default function ChampsFicheFormation({
             ))}
           </select>
         </div>
+        {(valeur.mode === "presentiel" || valeur.mode === "hybride") && (
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <Monitor className="inline w-4 h-4 mr-1" /> Places en présentiel
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={valeur.max_presentiel}
+              onChange={(e) => maj({ max_presentiel: e.target.value })}
+              className={CHAMP}
+              placeholder="Illimité"
+            />
+          </div>
+        )}
+        {(valeur.mode === "en_ligne" || valeur.mode === "hybride") && (
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <Monitor className="inline w-4 h-4 mr-1" /> Places en ligne
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={valeur.max_en_ligne}
+              onChange={(e) => maj({ max_en_ligne: e.target.value })}
+              className={CHAMP}
+              placeholder="Illimité"
+            />
+          </div>
+        )}
+        {valeur.mode === "hybride" && (
+          <p className="md:col-span-3 -mt-2 text-xs text-gray-500">
+            Dès que le présentiel est complet, l&apos;option disparaît du formulaire d&apos;inscription
+            et seule la participation en ligne reste proposée. Les deux quotas atteints, la formation
+            est complète.
+          </p>
+        )}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
             <Clock className="inline w-4 h-4 mr-1" /> Durée (en heures)

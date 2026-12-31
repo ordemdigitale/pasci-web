@@ -18,6 +18,8 @@ import {
   AlertCircle,
   MessageSquare,
   Share2,
+  EyeOff,
+  Undo2,
 } from "lucide-react";
 import newsService, { INews, NewsAdminListe } from "@/lib/services/news.service";
 import { toast } from "sonner";
@@ -37,6 +39,7 @@ const LIBELLES_MOTIFS_REJET: Record<string, string> = {
 const ETATS: Record<string, { libelle: string; classe: string }> = {
   en_attente: { libelle: "En attente de validation", classe: "bg-amber-100 text-amber-700" },
   rejete: { libelle: "Rejetée", classe: "bg-red-100 text-red-700" },
+  depublie: { libelle: "Dépubliée", classe: "bg-gray-200 text-gray-700" },
 };
 
 export default function ActualitesPage() {
@@ -111,6 +114,26 @@ export default function ActualitesPage() {
     } catch (err: any) {
       console.error("Erreur lors de la suppression:", err);
       toast.error(err.message || "Erreur lors de la suppression");
+    }
+  };
+
+  const [publicationEnCours, setPublicationEnCours] = useState<string | null>(null);
+
+  /** Dépublier retire l'article des pages publiques sans le rejeter ni le supprimer. */
+  const handleChangerPublication = async (actu: INews, action: "depublier" | "republier") => {
+    const question = action === "depublier"
+      ? `Dépublier « ${actu.title} » ? L'article sera retiré du site mais restera modifiable ici.`
+      : `Republier « ${actu.title} » ? L'article redeviendra visible sur le site.`;
+    if (!confirm(question)) return;
+    setPublicationEnCours(actu.slug);
+    try {
+      await newsService.changerPublication(actu.slug, action);
+      toast.success(action === "depublier" ? "Actualité dépubliée" : "Actualité republiée");
+      fetchArticles();
+    } catch (err: any) {
+      toast.error(err.message || "Erreur lors du changement d'état");
+    } finally {
+      setPublicationEnCours(null);
     }
   };
 
@@ -249,6 +272,7 @@ export default function ActualitesPage() {
               <option value="publie">Publiées</option>
               <option value="en_attente">En attente de validation</option>
               <option value="rejete">Rejetées</option>
+              <option value="depublie">Dépubliées</option>
             </select>
 
             <div className="flex justify-end">
@@ -376,6 +400,30 @@ export default function ActualitesPage() {
                         >
                           <Edit className="w-4 h-4" />
                         </Link>
+                        {actu.statut_publication === "publie" && (
+                          <button
+                            onClick={() => handleChangerPublication(actu, "depublier")}
+                            disabled={publicationEnCours === actu.slug}
+                            className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors disabled:opacity-40"
+                            title="Dépublier (retirer du site sans supprimer)"
+                          >
+                            {publicationEnCours === actu.slug
+                              ? <Loader2 className="w-4 h-4 animate-spin" />
+                              : <EyeOff className="w-4 h-4" />}
+                          </button>
+                        )}
+                        {(actu.statut_publication === "depublie" || actu.statut_publication === "rejete") && (
+                          <button
+                            onClick={() => handleChangerPublication(actu, "republier")}
+                            disabled={publicationEnCours === actu.slug}
+                            className="p-2 text-green-700 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-40"
+                            title="Republier (remettre en ligne)"
+                          >
+                            {publicationEnCours === actu.slug
+                              ? <Loader2 className="w-4 h-4 animate-spin" />
+                              : <Undo2 className="w-4 h-4" />}
+                          </button>
+                        )}
                         <button
                           onClick={() => handleDeleteActualite(actu.slug, actu.title)}
                           className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"

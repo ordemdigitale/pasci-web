@@ -20,8 +20,9 @@ import {
   TrendingUp,
   Loader2,
 } from "lucide-react";
-import { IPTF } from "@/types/api.types";
+import { IPTF, IOffreProjet } from "@/types/api.types";
 import { fetchWithAuth } from "@/lib/auth";
+import { domainesUniques } from "@/lib/osc-domaines";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
@@ -29,6 +30,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8
 export default function PTFPage() {
   const router = useRouter();
   const [ptfList, setPtfList] = useState<IPTF[]>([]);
+  const [offres, setOffres] = useState<IOffreProjet[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPTF, setSelectedPTF] = useState<IPTF | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -43,6 +45,12 @@ export default function PTFPage() {
           const data = await response.json();
           setPtfList(data);
         }
+        // Les appels à propositions sont des offres de projet : l'ancienne
+        // relation ptf.projets n'est plus alimentée et renvoyait toujours 0.
+        const reponseOffres = await fetch(`${API_BASE_URL}/api/v1/offre-projets?limit=1000`);
+        if (reponseOffres.ok) {
+          setOffres(await reponseOffres.json());
+        }
       } catch (error) {
         console.error("Error loading PTFs:", error);
       } finally {
@@ -52,6 +60,9 @@ export default function PTFPage() {
 
     loadPTFs();
   }, []);
+
+  const domainesCouverts = domainesUniques(ptfList.flatMap((ptf) => ptf.domaines_list || []));
+  const offresOuvertes = offres.filter((offre) => offre.soumission_ouverte !== false);
 
   // Filtrage PTF
   const filteredPTF = ptfList.filter(
@@ -132,7 +143,7 @@ export default function PTFPage() {
               <div>
                 <p className="text-sm text-gray-500 mb-1">Domaines couverts</p>
                 <p className="text-3xl font-bold text-green-600">
-                  {new Set(ptfList.flatMap(ptf => ptf.domaines_list || [])).size}
+                  {domainesCouverts.length}
                 </p>
               </div>
               <div className="bg-green-100 p-3 rounded-lg">
@@ -146,7 +157,7 @@ export default function PTFPage() {
               <div>
                 <p className="text-sm text-gray-500 mb-1">Total Projets</p>
                 <p className="text-3xl font-bold text-blue-600">
-                  {ptfList.reduce((sum, ptf) => sum + (ptf.projets?.length || 0), 0)}
+                  {offres.length}
                 </p>
               </div>
               <div className="bg-blue-100 p-3 rounded-lg">
@@ -158,9 +169,9 @@ export default function PTFPage() {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-500 mb-1">Domaines</p>
+                <p className="text-sm text-gray-500 mb-1">Appels en cours</p>
                 <p className="text-3xl font-bold text-purple-600">
-                  {new Set(ptfList.flatMap(ptf => ptf.domaines_list || [])).size}
+                  {offresOuvertes.length}
                 </p>
               </div>
               <div className="bg-purple-100 p-3 rounded-lg">

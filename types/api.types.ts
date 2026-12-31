@@ -177,6 +177,8 @@ export interface IOscDetail {
 export interface ICrascVideo {
   id: number;
   crasc_id: number;
+  /** OSC dont la vidéo rend compte de l'activité */
+  osc_id?: number | null;
   titre: string;
   url: string;
   description?: string | null;
@@ -346,11 +348,16 @@ export interface IUser {
   /** Expert : anime les discussions des pôles listés */
   is_expert?: boolean;
   expert_pole_ids?: number[];
+  /** Bailleur : suit les pôles listés, en lecture seule */
+  is_bailleur?: boolean;
+  bailleur_pole_ids?: number[];
   crasc_id?: number | null;
   osc_id?: number | null;
   avatar?: string;
   bio?: string;
   date_joined?: string;
+  /** Dernière connexion (null = compte jamais utilisé) */
+  last_login?: string | null;
 }
 
 export interface INotification {

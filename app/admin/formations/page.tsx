@@ -18,6 +18,9 @@ import {
   Loader2,
   CheckCircle,
   AlertCircle,
+  CheckSquare,
+  Square,
+  Layers,
 } from "lucide-react";
 import { fetchAllFormations, IFormation } from "@/lib/fetch-formations";
 import { fetchWithAuth } from "@/lib/auth";
@@ -39,6 +42,13 @@ export default function FormationsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  // Modification groupée : sélection et champs à appliquer
+  const [selection, setSelection] = useState<number[]>([]);
+  const [groupeOuvert, setGroupeOuvert] = useState(false);
+  const [champsGroupe, setChampsGroupe] = useState<Record<string, string>>({});
+  const [champsActifs, setChampsActifs] = useState<string[]>([]);
+  const [groupeEnCours, setGroupeEnCours] = useState(false);
+  const [groupeMessage, setGroupeMessage] = useState("");
 
   // Charger les formations
   useEffect(() => {
@@ -145,6 +155,91 @@ export default function FormationsPage() {
       alert("Erreur lors de la mise à jour du statut");
     }
   };
+
+  /**
+   * Champs applicables d'un coup à plusieurs formations. Titre, description
+   * et contenu pédagogique en sont exclus : ils sont propres à chaque fiche.
+   */
+  const CHAMPS_GROUPE: { cle: string; libelle: string; options?: { valeur: string; libelle: string }[]; type?: string }[] = [
+    { cle: "categorie", libelle: "Catégorie thématique" },
+    { cle: "trainer", libelle: "Formateur" },
+    { cle: "location", libelle: "Lieu" },
+    {
+      cle: "mode", libelle: "Mode", options: [
+        { valeur: "en_ligne", libelle: "En ligne" },
+        { valeur: "presentiel", libelle: "Présentiel" },
+        { valeur: "hybride", libelle: "Hybride" },
+      ],
+    },
+    {
+      cle: "document_delivre", libelle: "Document délivré", options: [
+        { valeur: "attestation", libelle: "Attestation" },
+        { valeur: "certificat", libelle: "Certificat" },
+        { valeur: "diplome", libelle: "Diplôme" },
+        { valeur: "neant", libelle: "Aucun" },
+      ],
+    },
+    { cle: "duree_heures", libelle: "Durée (heures)", type: "number" },
+    { cle: "note_minimale", libelle: "Note minimale (%)", type: "number" },
+    { cle: "max_participants", libelle: "Places au total", type: "number" },
+    { cle: "max_presentiel", libelle: "Places en présentiel", type: "number" },
+    { cle: "max_en_ligne", libelle: "Places en ligne", type: "number" },
+    { cle: "lien_visio", libelle: "Lien de visioconférence" },
+    {
+      cle: "is_published", libelle: "Publication", options: [
+        { valeur: "true", libelle: "Publiée" },
+        { valeur: "false", libelle: "Brouillon" },
+      ],
+    },
+  ];
+
+  const basculerSelection = (id: number) =>
+    setSelection((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const toutSelectionner = () =>
+    setSelection(
+      selection.length === filteredFormations.length ? [] : filteredFormations.map((f) => f.id)
+    );
+
+  async function appliquerGroupe() {
+    const modifications: Record<string, unknown> = {};
+    for (const cle of champsActifs) {
+      const brut = champsGroupe[cle] ?? "";
+      const champ = CHAMPS_GROUPE.find((c) => c.cle === cle);
+      if (cle === "is_published") modifications[cle] = brut === "true";
+      else if (champ?.type === "number") modifications[cle] = brut === "" ? null : Number(brut);
+      else modifications[cle] = brut;
+    }
+    if (Object.keys(modifications).length === 0) {
+      setGroupeMessage("Cochez au moins un champ à appliquer.");
+      return;
+    }
+    if (!confirm(`Appliquer ces ${Object.keys(modifications).length} champ(s) à ${selection.length} formation(s) ?`)) return;
+    setGroupeEnCours(true);
+    setGroupeMessage("");
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/api/v1/formations/admin/groupe`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ formation_ids: selection, modifications }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "Modification impossible.");
+      setGroupeMessage(`${data.modifiees} formation(s) modifiée(s).`);
+      setSelection([]);
+      setChampsActifs([]);
+      setChampsGroupe({});
+      const rechargees = await fetchAllFormations({
+        limit: 100,
+        ...(isCrascAdmin && user?.crasc_id ? { crasc_id: user.crasc_id } : {}),
+      });
+      setFormations(rechargees);
+    } catch (e) {
+      setGroupeMessage(e instanceof Error ? e.message : "Modification impossible.");
+    } finally {
+      setGroupeEnCours(false);
+    }
+  }
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return "N/A";
@@ -300,6 +395,107 @@ export default function FormationsPage() {
           </div>
         </div>
 
+        {/* Modification groupée : même valeur appliquée à plusieurs fiches */}
+        {!loading && filteredFormations.length > 0 && (
+          <div className="mb-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={toutSelectionner}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-[#E05017]"
+              >
+                {selection.length === filteredFormations.length ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+                Tout sélectionner ({filteredFormations.length})
+              </button>
+              {selection.length > 0 && (
+                <>
+                  <span className="text-sm text-gray-500">{selection.length} sélectionnée{selection.length > 1 ? "s" : ""}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGroupeOuvert((v) => !v)}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-[#2A591D] text-white rounded-lg text-sm font-bold hover:bg-[#3d7a28]"
+                  >
+                    <Layers className="w-4 h-4" />
+                    Modifier en groupe
+                  </button>
+                  <button type="button" onClick={() => setSelection([])} className="text-sm text-gray-500 hover:underline">
+                    Tout désélectionner
+                  </button>
+                </>
+              )}
+              {groupeMessage && <span className="text-sm text-gray-700">{groupeMessage}</span>}
+            </div>
+
+            {groupeOuvert && selection.length > 0 && (
+              <div className="mt-3 bg-white rounded-xl border-2 border-[#2A591D]/30 p-5">
+                <p className="text-sm text-gray-600 mb-4">
+                  Cochez les champs à appliquer : seuls ceux-là seront écrits sur les{" "}
+                  {selection.length} formation{selection.length > 1 ? "s" : ""} sélectionnée
+                  {selection.length > 1 ? "s" : ""}. Le reste de chaque fiche est conservé.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {CHAMPS_GROUPE.map((champ) => {
+                    const actif = champsActifs.includes(champ.cle);
+                    return (
+                      <div key={champ.cle} className={actif ? "" : "opacity-60"}>
+                        <label className="flex items-center gap-2 text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+                          <input
+                            type="checkbox"
+                            checked={actif}
+                            onChange={() =>
+                              setChampsActifs((prev) =>
+                                prev.includes(champ.cle) ? prev.filter((c) => c !== champ.cle) : [...prev, champ.cle]
+                              )
+                            }
+                            className="accent-[#2A591D]"
+                          />
+                          {champ.libelle}
+                        </label>
+                        {champ.options ? (
+                          <select
+                            disabled={!actif}
+                            value={champsGroupe[champ.cle] ?? ""}
+                            onChange={(e) => setChampsGroupe((prev) => ({ ...prev, [champ.cle]: e.target.value }))}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
+                          >
+                            <option value="">— choisir —</option>
+                            {champ.options.map((o) => (
+                              <option key={o.valeur} value={o.valeur}>{o.libelle}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type={champ.type === "number" ? "number" : "text"}
+                            disabled={!actif}
+                            value={champsGroupe[champ.cle] ?? ""}
+                            onChange={(e) => setChampsGroupe((prev) => ({ ...prev, [champ.cle]: e.target.value }))}
+                            placeholder="Laisser vide pour effacer la valeur"
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-3 mt-4">
+                  <button
+                    type="button"
+                    onClick={appliquerGroupe}
+                    disabled={groupeEnCours || champsActifs.length === 0}
+                    className="inline-flex items-center gap-2 px-5 py-2 bg-[#2A591D] text-white rounded-lg text-sm font-bold hover:bg-[#3d7a28] disabled:opacity-50"
+                  >
+                    {groupeEnCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                    Appliquer
+                  </button>
+                  <button type="button" onClick={() => setGroupeOuvert(false)} className="text-sm text-gray-600 hover:underline">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Formations Grid */}
         {loading ? (
           <div className="flex justify-center items-center py-12">
@@ -315,6 +511,14 @@ export default function FormationsPage() {
                 {/* Header Image */}
                 <div className="relative h-40 bg-gradient-to-br from-[#E05017] to-[#c44315] flex items-center justify-center">
                   <BookOpen className="w-16 h-16 text-white/30" />
+                  <label className="absolute top-3 left-3 bg-white/90 rounded-md p-1 cursor-pointer" title="Sélectionner pour la modification groupée">
+                    <input
+                      type="checkbox"
+                      checked={selection.includes(formation.id)}
+                      onChange={() => basculerSelection(formation.id)}
+                      className="accent-[#2A591D] align-middle"
+                    />
+                  </label>
                   <div className="absolute top-3 right-3 flex gap-2">
                     <span
                       className={`text-xs font-bold px-3 py-1 rounded-full ${

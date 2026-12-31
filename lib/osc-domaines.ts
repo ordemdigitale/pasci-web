@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_ENDPOINTS } from "@/lib/api-config";
+import { normaliser } from "@/lib/pole-membres";
 
 export type DomaineOption = { value: string; label: string };
 
@@ -69,6 +70,33 @@ export function useDomainesPrioritaires(): DomaineOption[] {
 export function avecValeurActuelle(options: DomaineOption[], valeur?: string | null): DomaineOption[] {
   if (!valeur || options.some((o) => o.value === valeur)) return options;
   return [{ value: valeur, label: `${valeur} (valeur actuelle)` }, ...options];
+}
+
+/** Entre deux écritures d'un même domaine, garde la mieux formée : accentuée, puis capitalisée. */
+function mieuxEcrit(candidat: string, actuel: string): boolean {
+  const accents = (v: string) => v.length - v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").length;
+  if (accents(candidat) !== accents(actuel)) return accents(candidat) > accents(actuel);
+  const capitalise = (v: string) => v.slice(0, 1) !== v.slice(0, 1).toLowerCase();
+  if (capitalise(candidat) !== capitalise(actuel)) return capitalise(candidat);
+  return false;
+}
+
+/**
+ * Dédoublonne une liste de domaines saisis librement : « Éducation »,
+ * « education » et « Education  » ne comptent que pour un seul domaine.
+ * Les compteurs « Domaines couverts » s'appuient dessus pour ne plus
+ * surévaluer le nombre de domaines.
+ */
+export function domainesUniques(domaines: (string | null | undefined)[]): string[] {
+  const retenus = new Map<string, string>();
+  for (const brut of domaines) {
+    const libelle = (brut || "").trim();
+    const cle = normaliser(libelle);
+    if (!cle) continue;
+    const actuel = retenus.get(cle);
+    if (actuel === undefined || mieuxEcrit(libelle, actuel)) retenus.set(cle, libelle);
+  }
+  return [...retenus.values()].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
 export const MAX_DOMAINES_PRIORITAIRES = 5;

@@ -34,6 +34,8 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
     // Expert : anime les discussions des pôles qui lui sont confiés
     is_expert: false,
     expert_pole_ids: [] as number[],
+    is_bailleur: false,
+    bailleur_pole_ids: [] as number[],
   });
   const [poles, setPoles] = useState<IPoleConcertation[]>([]);
 
@@ -70,13 +72,19 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
       return;
     }
 
+    if (permissions.is_bailleur && permissions.bailleur_pole_ids.length === 0) {
+      toast.error("Sélectionnez au moins un pôle que ce bailleur suivra");
+      return;
+    }
+
     setLoading(true);
     try {
       const newUser = await userService.createUser(formData);
 
       if (
         currentUser?.is_staff &&
-        (permissions.is_staff || permissions.is_superuser || permissions.is_redacteur || permissions.is_expert)
+        (permissions.is_staff || permissions.is_superuser || permissions.is_redacteur ||
+          permissions.is_expert || permissions.is_bailleur)
       ) {
         await userService.updateUser(newUser.id, {
           is_staff: permissions.is_staff,
@@ -84,6 +92,8 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
           is_redacteur: permissions.is_redacteur,
           is_expert: permissions.is_expert,
           expert_pole_ids: permissions.is_expert ? permissions.expert_pole_ids : [],
+          is_bailleur: permissions.is_bailleur,
+          bailleur_pole_ids: permissions.is_bailleur ? permissions.bailleur_pole_ids : [],
           crasc_id: (permissions.is_staff || permissions.is_redacteur) ? permissions.crasc_id : null,
         });
       }
@@ -318,6 +328,60 @@ export default function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModa
                                     expert_pole_ids: prev.expert_pole_ids.includes(p.id)
                                       ? prev.expert_pole_ids.filter((i) => i !== p.id)
                                       : [...prev.expert_pole_ids, p.id],
+                                  }))
+                                }
+                                className="w-4 h-4 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                              />
+                              {p.name}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Bailleur d'un pôle : consultation seule */}
+                  <label className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={permissions.is_bailleur}
+                      onChange={(e) =>
+                        setPermissions((prev) => ({
+                          ...prev,
+                          is_bailleur: e.target.checked,
+                          bailleur_pole_ids: e.target.checked ? prev.bailleur_pole_ids : [],
+                        }))
+                      }
+                      className="w-5 h-5 text-[#2a591d] rounded focus:ring-[#2a591d]"
+                    />
+                    <div>
+                      <p className="font-semibold text-gray-900">Bailleur d&apos;un pôle</p>
+                      <p className="text-sm text-gray-600">
+                        Suit les pôles qui lui sont rattachés : consulte les discussions, les membres et les activités, sans droit de modification
+                      </p>
+                    </div>
+                  </label>
+
+                  {permissions.is_bailleur && (
+                    <div className="ml-2 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-sm font-semibold text-gray-700 mb-2">
+                        Pôles suivis <span className="text-red-500">*</span>
+                      </p>
+                      {poles.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucun pôle de concertation disponible.</p>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
+                          {poles.map((p) => (
+                            <label key={p.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={permissions.bailleur_pole_ids.includes(p.id)}
+                                onChange={() =>
+                                  setPermissions((prev) => ({
+                                    ...prev,
+                                    bailleur_pole_ids: prev.bailleur_pole_ids.includes(p.id)
+                                      ? prev.bailleur_pole_ids.filter((i) => i !== p.id)
+                                      : [...prev.bailleur_pole_ids, p.id],
                                   }))
                                 }
                                 className="w-4 h-4 text-[#2a591d] rounded focus:ring-[#2a591d]"

@@ -58,6 +58,9 @@ interface BackOfficeStats {
     adhesions_en_attente: number;
     adhesions_total: number;
     offres_emploi_actives: number;
+    offres_projet_publiees: number;
+    offres_projet_en_attente: number;
+    offres_projet_ouvertes: number;
   };
   activites: { type: string; titre: string; detail: string; date: string; lien: string }[];
 }
@@ -94,6 +97,7 @@ const ICONES_ACTIVITE: Record<string, { icone: typeof Building2; fond: string; c
   utilisateur: { icone: Users, fond: "bg-orange-100", couleur: "text-orange-600" },
   ressource: { icone: FolderOpen, fond: "bg-green-100", couleur: "text-[#2a591d]" },
   formation: { icone: GraduationCap, fond: "bg-teal-100", couleur: "text-teal-600" },
+  offre_projet: { icone: Target, fond: "bg-teal-100", couleur: "text-teal-600" },
 };
 
 function ActivitesRecentes({ className = "" }: { className?: string }) {
@@ -489,6 +493,29 @@ function SuperAdminDashboard() {
           <p className="text-3xl font-bold text-gray-900">{dashboardStats?.jobs.total ?? jobsData?.length ?? 0}</p>
           <Link href="/admin/emplois" className="text-[#2a591d] text-xs font-semibold mt-2 inline-block hover:underline">
             Gérer les offres →
+          </Link>
+        </div>
+
+        {/* Stats Offres de projet */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-3 bg-teal-100 rounded-lg">
+              <Target className="w-6 h-6 text-teal-600" />
+            </div>
+            {compteurs?.offres_projet_en_attente ? (
+              <Link href="/admin/projets" className="flex items-center gap-1 text-amber-600 text-sm font-semibold hover:underline">
+                {compteurs.offres_projet_en_attente} à valider
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1 text-gray-400 text-sm font-semibold">
+                {(compteurs?.offres_projet_ouvertes ?? 0).toLocaleString("fr-FR")} ouvertes
+              </div>
+            )}
+          </div>
+          <p className="text-gray-600 text-sm mb-1">Offres de projet</p>
+          <p className="text-3xl font-bold text-gray-900">{(compteurs?.offres_projet_publiees ?? 0).toLocaleString("fr-FR")}</p>
+          <Link href="/admin/projets" className="text-[#2a591d] text-xs font-semibold mt-2 inline-block hover:underline">
+            Gérer les offres de projet →
           </Link>
         </div>
 

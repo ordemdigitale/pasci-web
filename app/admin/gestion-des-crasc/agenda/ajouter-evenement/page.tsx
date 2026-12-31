@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { fetchAllCrasc, createEvenement } from "@/lib/fetch-crasc";
+import { fetchAllCrasc, fetchAllOsc, createEvenement } from "@/lib/fetch-crasc";
 import { getToken } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { ICrasc } from "@/types/api.types";
@@ -38,6 +38,9 @@ function AjouterEvenementForm() {
     : searchParams.get("crasc_id") || "";
 
   const [crascs, setCrascs] = useState<ICrasc[]>([]);
+  // OSC dont l'événement annonce l'activité : alimente son score de dynamisme
+  const [oscs, setOscs] = useState<{ id: number; name: string }[]>([]);
+  const [rechercheOsc, setRechercheOsc] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +53,7 @@ function AjouterEvenementForm() {
     lieu: "",
     statut: "en_cours" as EventStatus,
     crasc_id: preselectedCrascId,
+    osc_id: "",
   });
 
   useEffect(() => {
@@ -57,6 +61,19 @@ function AjouterEvenementForm() {
       fetchAllCrasc().then(setCrascs).catch(console.error);
     }
   }, [isCrascAdmin]);
+
+  // L'annuaire compte des milliers d'OSC : on en charge une page, affinée par
+  // la recherche. L'API plafonne `size` à 100.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      fetchAllOsc(1, 100, { backOffice: true, search: rechercheOsc.trim() || undefined })
+        .then((page) => setOscs(page.items.map((o) => ({ id: Number(o.id), name: o.name }))))
+        .catch(() => {
+          /* le rattachement reste facultatif */
+        });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [rechercheOsc]);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
     if (e.target.name === "statut") {
@@ -86,6 +103,7 @@ function AjouterEvenementForm() {
           lieu: form.lieu.trim() || undefined,
           statut: form.statut,
           crasc_id: form.crasc_id ? parseInt(form.crasc_id) : undefined,
+          osc_id: form.osc_id ? parseInt(form.osc_id) : undefined,
         },
         token
       );
@@ -240,6 +258,29 @@ function AjouterEvenementForm() {
                 placeholder="Ex: Salle de conférence, Abidjan"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2A591D] focus:border-transparent transition-all"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">OSC concernée (facultatif)</label>
+              <input
+                type="search"
+                value={rechercheOsc}
+                onChange={(e) => setRechercheOsc(e.target.value)}
+                placeholder="Rechercher une OSC par nom…"
+                className="w-full mb-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2A591D] focus:border-transparent transition-all"
+              />
+              <select
+                name="osc_id"
+                value={form.osc_id}
+                onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2A591D] focus:border-transparent transition-all"
+              >
+                <option value="">Aucune</option>
+                {oscs.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Rattacher l&apos;événement à une OSC le compte dans son score de dynamisme.
+              </p>
             </div>
 
             {!isCrascAdmin && (

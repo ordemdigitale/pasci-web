@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { fetchAllCrasc, fetchCrascVideos, createCrascVideo, updateCrascVideo, deleteCrascVideo } from "@/lib/fetch-crasc";
+import { fetchAllCrasc, fetchAllOsc, fetchCrascVideos, createCrascVideo, updateCrascVideo, deleteCrascVideo } from "@/lib/fetch-crasc";
 import { getToken } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { ICrasc, ICrascVideo } from "@/types/api.types";
@@ -47,15 +47,28 @@ export default function AdminCrascVideosPage() {
   const [crascs, setCrascs] = useState<ICrasc[]>([]);
   const [selectedCrascId, setSelectedCrascId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ICrascVideo[]>([]);
+  // Nombre de vidéos publiées par CRASC, pour afficher un compteur réel
+  const [comptesVideos, setComptesVideos] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ titre: "", url: "", description: "", ordre: "0" });
+  const [form, setForm] = useState({ titre: "", url: "", description: "", ordre: "0", osc_id: "" });
+  // OSC auxquelles rattacher une vidéo : le rattachement alimente leur score de dynamisme
+  const [oscs, setOscs] = useState<{ id: number; name: string }[]>([]);
+  const [rechercheOsc, setRechercheOsc] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editForm, setEditForm] = useState({ titre: "", url: "", description: "", ordre: "0" });
+  const [editForm, setEditForm] = useState({ titre: "", url: "", description: "", ordre: "0", osc_id: "" });
   const [saving, setSaving] = useState(false);
+
+  /** Compteur d'un CRASC : la liste affichée fait foi pour le CRASC ouvert. */
+  const nbVideos = (crascId: number) =>
+    crascId === selectedCrascId ? videos.length : comptesVideos[crascId] || 0;
+
+  const totalVideos = lockToCrasc
+    ? videos.length
+    : crascs.reduce((somme, c) => somme + nbVideos(parseInt(c.id)), 0);
 
   useEffect(() => {
     if (lockToCrasc && user?.crasc_id) {
@@ -71,6 +84,33 @@ export default function AdminCrascVideosPage() {
         .finally(() => setLoading(false));
     }
   }, [lockToCrasc, user?.crasc_id]);
+
+  // Compteurs de tous les CRASC : une seule requête, rejouée après chaque ajout
+  // ou suppression pour que les chiffres restent justes.
+  useEffect(() => {
+    fetchCrascVideos()
+      .then((toutes) => {
+        const comptes: Record<number, number> = {};
+        for (const video of toutes) comptes[video.crasc_id] = (comptes[video.crasc_id] || 0) + 1;
+        setComptesVideos(comptes);
+      })
+      .catch(() => {
+        /* le compteur reste masqué, la page fonctionne */
+      });
+  }, [videos]);
+
+  // L'annuaire compte des milliers d'OSC : on en charge une page, affinée par
+  // la recherche. L'API plafonne `size` à 100.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      fetchAllOsc(1, 100, { backOffice: true, search: rechercheOsc.trim() || undefined })
+        .then((page) => setOscs(page.items.map((o) => ({ id: Number(o.id), name: o.name }))))
+        .catch(() => {
+          /* le rattachement reste facultatif */
+        });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [rechercheOsc]);
 
   useEffect(() => {
     if (!selectedCrascId) return;
@@ -95,11 +135,12 @@ export default function AdminCrascVideosPage() {
           url: form.url,
           description: form.description || undefined,
           ordre: parseInt(form.ordre) || 0,
+          osc_id: form.osc_id ? Number(form.osc_id) : null,
         },
         token
       );
       setVideos((prev) => [...prev, video].sort((a, b) => a.ordre - b.ordre));
-      setForm({ titre: "", url: "", description: "", ordre: "0" });
+      setForm({ titre: "", url: "", description: "", ordre: "0", osc_id: "" });
       setShowForm(false);
     } catch (e: any) {
       setError(e.message);
@@ -125,7 +166,10 @@ export default function AdminCrascVideosPage() {
 
   function startEdit(video: ICrascVideo) {
     setEditingId(video.id);
-    setEditForm({ titre: video.titre, url: video.url, description: video.description || "", ordre: String(video.ordre) });
+    setEditForm({
+      titre: video.titre, url: video.url, description: video.description || "",
+      ordre: String(video.ordre), osc_id: video.osc_id ? String(video.osc_id) : "",
+    });
   }
 
   function cancelEdit() {
@@ -142,6 +186,7 @@ export default function AdminCrascVideosPage() {
         url: editForm.url,
         description: editForm.description || undefined,
         ordre: parseInt(editForm.ordre) || 0,
+        osc_id: editForm.osc_id ? Number(editForm.osc_id) : null,
       }, token);
       setVideos((prev) => prev.map((v) => v.id === id ? updated : v).sort((a, b) => a.ordre - b.ordre));
       setEditingId(null);
@@ -165,6 +210,10 @@ export default function AdminCrascVideosPage() {
           <div>
             <h1 className="text-3xl font-bold">Gestion des Vidéos</h1>
             <p className="text-white/80 mt-1">Gérez les vidéos YouTube/Vimeo de chaque CRASC</p>
+            <p className="text-white/90 mt-2 text-sm font-semibold">
+              {totalVideos} vidéo{totalVideos > 1 ? "s" : ""} publiée{totalVideos > 1 ? "s" : ""}
+              {!lockToCrasc && crascs.length > 0 ? ` sur ${crascs.length} CRASC` : ""}
+            </p>
           </div>
         </div>
         <Link
@@ -206,7 +255,16 @@ export default function AdminCrascVideosPage() {
                         : "text-gray-700 hover:bg-gray-100"
                     }`}
                   >
-                    {c.name}
+                    <span className="flex items-center justify-between gap-2">
+                      <span>{c.name}</span>
+                      <span
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                          selectedCrascId === parseInt(c.id) ? "bg-white/20" : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {nbVideos(parseInt(c.id))}
+                      </span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -219,6 +277,9 @@ export default function AdminCrascVideosPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-gray-900">
               Vidéos {selectedCrasc ? `— ${selectedCrasc.name}` : ""}
+              <span className="ml-2 text-sm font-semibold text-gray-500">
+                {videos.length} publiée{videos.length > 1 ? "s" : ""}
+              </span>
             </h2>
             <button
               onClick={() => setShowForm((v) => !v)}
@@ -281,6 +342,28 @@ export default function AdminCrascVideosPage() {
                   placeholder="Courte description..."
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2A591D] resize-none"
                 />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">OSC concernée (facultatif)</label>
+                <input
+                  type="search"
+                  value={rechercheOsc}
+                  onChange={(e) => setRechercheOsc(e.target.value)}
+                  placeholder="Rechercher une OSC par nom…"
+                  className="w-full mb-2 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2A591D]"
+                />
+                <select
+                  value={form.osc_id}
+                  onChange={(e) => setForm({ ...form, osc_id: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2A591D]"
+                >
+                  <option value="">Aucune</option>
+                  {oscs.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Rattacher la vidéo à une OSC la compte dans son score de dynamisme.
+                  {oscs.length >= 100 && " Affinez la recherche pour voir d'autres OSC."}
+                </p>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex-1">

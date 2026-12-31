@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, Trash2, Eye, X, Loader2, Mail, Send, Reply, Settings, Check } from "lucide-react";
+import { Search, Trash2, Eye, X, Loader2, Mail, Send, Reply, Settings, Check, Download, Users, BarChart3 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -31,6 +31,14 @@ interface ContactReponse {
   auteur_nom: string | null;
   auteur_email: string | null;
   created_at: string;
+}
+
+/** Comptage automatique renvoyé par GET /contact/statistiques. */
+interface StatistiquesContact {
+  total: number;
+  par_motif: { valeur: string; nombre: number }[];
+  par_statut: { valeur: string; nombre: number }[];
+  par_categorie_acteur: { valeur: string; nombre: number }[];
 }
 
 const STATUT_LABELS: Record<string, string> = {
@@ -65,14 +73,34 @@ export default function ContactAdminPage() {
   const [savingEmails, setSavingEmails] = useState(false);
   const [emailsSaved, setEmailsSaved] = useState(false);
   const [emailsErreur, setEmailsErreur] = useState("");
+  // Recherche par mot-clé envoyée à l'API (après une courte pause de frappe)
+  const [recherche, setRecherche] = useState("");
+  const [stats, setStats] = useState<StatistiquesContact | null>(null);
+  const [exportEnCours, setExportEnCours] = useState(false);
+  // Envoi groupé aux expéditeurs
+  const [envoiOuvert, setEnvoiOuvert] = useState(false);
+  const [envoiObjet, setEnvoiObjet] = useState("");
+  const [envoiMessage, setEnvoiMessage] = useState("");
+  const [envoiEnCours, setEnvoiEnCours] = useState(false);
+  const [envoiResultat, setEnvoiResultat] = useState("");
+
+  /** Filtres courants, partagés par la liste, le comptage, l'export et l'envoi groupé. */
+  const parametres = () => {
+    const params = new URLSearchParams();
+    if (filterStatut) params.set("statut", filterStatut);
+    if (filterMotif) params.set("motif", filterMotif);
+    if (recherche.trim()) params.set("search", recherche.trim());
+    return params;
+  };
 
   const load = async () => {
     try {
-      const url = filterStatut
-        ? `${API_BASE_URL}/api/v1/contact?statut=${filterStatut}&limit=200`
-        : `${API_BASE_URL}/api/v1/contact?limit=200`;
-      const res = await fetchWithAuth(url);
+      const params = parametres();
+      params.set("limit", "200");
+      const res = await fetchWithAuth(`${API_BASE_URL}/api/v1/contact?${params.toString()}`);
       if (res.ok) setMessages(await res.json());
+      const resStats = await fetchWithAuth(`${API_BASE_URL}/api/v1/contact/statistiques?${parametres().toString()}`);
+      if (resStats.ok) setStats(await resStats.json());
     } catch (e) {
       console.error(e);
     } finally {
@@ -80,7 +108,61 @@ export default function ContactAdminPage() {
     }
   };
 
-  useEffect(() => { load(); }, [filterStatut]);
+  // La recherche part à l'API : elle porte aussi sur le corps du message et
+  // ne tient compte ni de la casse ni des accents.
+  useEffect(() => {
+    const t = window.setTimeout(() => setRecherche(searchQuery), 300);
+    return () => window.clearTimeout(t);
+  }, [searchQuery]);
+
+  useEffect(() => { load(); }, [filterStatut, filterMotif, recherche]);
+
+  const exporter = async () => {
+    setExportEnCours(true);
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/api/v1/contact/export?${parametres().toString()}`);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const lien = document.createElement("a");
+      lien.href = url;
+      lien.download = `messages-contact-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      lien.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Export impossible.");
+    } finally {
+      setExportEnCours(false);
+    }
+  };
+
+  const envoyerGroupe = async () => {
+    if (!envoiObjet.trim() || !envoiMessage.trim()) return;
+    setEnvoiEnCours(true);
+    setEnvoiResultat("");
+    try {
+      const res = await fetchWithAuth(`${API_BASE_URL}/api/v1/contact/message-groupe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          objet: envoiObjet.trim(),
+          message: envoiMessage.trim(),
+          statut: filterStatut || null,
+          motif: filterMotif || null,
+          search: recherche.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.detail || "Envoi impossible");
+      setEnvoiResultat(`Message envoyé à ${data.destinataires} destinataire(s).`);
+      setEnvoiObjet("");
+      setEnvoiMessage("");
+    } catch (e: any) {
+      setEnvoiResultat(e.message || "Envoi impossible");
+    } finally {
+      setEnvoiEnCours(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -156,14 +238,9 @@ export default function ContactAdminPage() {
     }
   };
 
-  const filtered = messages.filter((m) => {
-    const matchSearch =
-      `${m.nom} ${m.prenoms}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.motif.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchMotif = filterMotif ? m.motif === filterMotif : true;
-    return matchSearch && matchMotif;
-  });
+  // La recherche, le motif et l'état sont appliqués par l'API : la liste
+  // reçue est déjà filtrée (y compris sur le contenu du message).
+  const filtered = messages;
 
   const openDetail = async (m: ContactMessage) => {
     setSelected(m);
@@ -289,13 +366,45 @@ export default function ContactAdminPage() {
         </div>
       </div>
 
+      {/* Comptage automatique par motif, sur le périmètre filtré */}
+      {stats && stats.par_motif.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-4 mb-4">
+          <div className="flex items-center gap-2 mb-3">
+            <BarChart3 className="w-4 h-4 text-[#E05017]" />
+            <p className="text-sm font-bold text-gray-900">
+              Répartition par motif
+              <span className="ml-2 font-normal text-gray-500">{stats.total} message{stats.total > 1 ? "s" : ""}</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {stats.par_motif.map((ligne) => (
+              <button
+                key={ligne.valeur}
+                type="button"
+                onClick={() => setFilterMotif(filterMotif === ligne.valeur ? "" : ligne.valeur)}
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold border transition-colors ${
+                  filterMotif === ligne.valeur
+                    ? "bg-[#E05017] text-white border-[#E05017]"
+                    : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                }`}
+              >
+                {ligne.valeur}
+                <span className={filterMotif === ligne.valeur ? "text-white/80" : "text-gray-400"}>
+                  {ligne.nombre}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Nom, email ou motif..."
+            placeholder="Mot-clé : nom, email, motif, contenu du message…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017]"
@@ -324,7 +433,71 @@ export default function ContactAdminPage() {
           <option value="Adhésion">Adhésion</option>
           <option value="Autre">Autre</option>
         </select>
+        <button
+          type="button"
+          onClick={exporter}
+          disabled={exportEnCours}
+          className="inline-flex items-center justify-center gap-2 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          title="Exporter les messages filtrés au format Excel, avec le comptage par motif"
+        >
+          {exportEnCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          Exporter
+        </button>
+        <button
+          type="button"
+          onClick={() => { setEnvoiOuvert(true); setEnvoiResultat(""); }}
+          className="inline-flex items-center justify-center gap-2 bg-[#E05017] text-white rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-[#c44315]"
+          title="Écrire à tous les expéditeurs de la sélection courante"
+        >
+          <Users className="w-4 h-4" />
+          Message groupé
+        </button>
       </div>
+
+      {/* Envoi groupé aux expéditeurs de la sélection courante */}
+      {envoiOuvert && (
+        <div className="bg-white rounded-xl border border-[#E05017]/30 p-5 mb-4">
+          <div className="flex items-start justify-between mb-3">
+            <div>
+              <p className="font-bold text-gray-900">Message groupé</p>
+              <p className="text-xs text-gray-500">
+                Sera envoyé aux expéditeurs des {stats?.total ?? filtered.length} message
+                {(stats?.total ?? filtered.length) > 1 ? "s" : ""} de la sélection courante
+                {filterMotif ? ` (motif « ${filterMotif} »)` : ""}. Une adresse n&apos;est écrite qu&apos;une fois.
+              </p>
+            </div>
+            <button onClick={() => setEnvoiOuvert(false)} className="text-gray-400 hover:text-gray-600">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <input
+            type="text"
+            value={envoiObjet}
+            onChange={(e) => setEnvoiObjet(e.target.value)}
+            placeholder="Objet"
+            className="w-full mb-2 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017]"
+          />
+          <textarea
+            rows={4}
+            value={envoiMessage}
+            onChange={(e) => setEnvoiMessage(e.target.value)}
+            placeholder="Votre message…"
+            className="w-full mb-3 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E05017] resize-none"
+          />
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={envoyerGroupe}
+              disabled={envoiEnCours || !envoiObjet.trim() || !envoiMessage.trim()}
+              className="inline-flex items-center gap-2 bg-[#E05017] text-white rounded-lg px-4 py-2 text-sm font-semibold hover:bg-[#c44315] disabled:opacity-50"
+            >
+              {envoiEnCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              Envoyer
+            </button>
+            {envoiResultat && <p className="text-sm text-gray-700">{envoiResultat}</p>}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">

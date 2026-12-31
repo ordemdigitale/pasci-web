@@ -44,6 +44,36 @@ function estExpertSeul(user: ReturnType<typeof useAuth>["user"]) {
   return !!user?.is_expert && !user?.is_staff && !user?.is_superuser && !user?.is_redacteur;
 }
 
+// Bailleur : consultation de ses pôles et de son profil, rien d'autre
+const BAILLEUR_ALLOWED_PREFIXES = ["/admin/forum/poles", "/admin/forum/sujets", "/admin/profile"];
+const BAILLEUR_BLOCKED = /^\/admin\/forum\/poles\/(ajouter|[^/]+\/(modifier|sondages))/;
+
+/** Bailleur d'un pôle (sans autre rôle d'administration). */
+function estBailleurSeul(user: ReturnType<typeof useAuth>["user"]) {
+  return !!user?.is_bailleur && !user?.is_staff && !user?.is_superuser && !user?.is_redacteur && !user?.is_expert;
+}
+
+function BailleurRouteGuard({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const isBailleur = estBailleurSeul(user);
+
+  useEffect(() => {
+    if (loading || !isBailleur) return;
+    if (pathname === "/admin") {
+      router.replace("/admin/forum/poles");
+      return;
+    }
+    const allowed =
+      BAILLEUR_ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix)) && !BAILLEUR_BLOCKED.test(pathname);
+    if (!allowed) router.replace("/admin/forum/poles");
+  }, [loading, isBailleur, pathname, router]);
+
+  return <>{children}</>;
+}
+
 function ExpertRouteGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
@@ -146,6 +176,7 @@ export default function AdminLayoutShell({
             <RedacteurCrascRouteGuard>
             <CrascAdminRouteGuard>
             <ExpertRouteGuard>
+            <BailleurRouteGuard>
             <div className="flex h-screen overflow-hidden bg-cyan-50/50 font-poppins">
               <AdminSidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
@@ -164,6 +195,7 @@ export default function AdminLayoutShell({
                 <AdminFooter />
               </div>
             </div>
+            </BailleurRouteGuard>
             </ExpertRouteGuard>
             </CrascAdminRouteGuard>
             </RedacteurCrascRouteGuard>

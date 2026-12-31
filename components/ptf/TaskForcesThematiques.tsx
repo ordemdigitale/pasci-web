@@ -36,6 +36,13 @@ export default function TaskForcesThematiques({ ptfId, titre = "Task forces thé
           <div key={tf.id} className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
             <span className="inline-block mb-2 px-2 py-0.5 text-xs font-bold bg-[#E05017]/10 text-[#E05017] rounded-full">{tf.thematique}</span>
             <h3 className="font-bold text-lg text-gray-900">{tf.nom}</h3>
+            {(tf.zone || tf.pole_nom) && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {tf.zone ? `Zone ${tf.zone}` : ""}
+                {tf.zone && tf.pole_nom ? " · " : ""}
+                {tf.pole_nom ? `pôle ${tf.pole_nom}` : ""}
+              </p>
+            )}
             {tf.description && <p className="text-sm text-gray-600 mt-1 whitespace-pre-line">{tf.description}</p>}
             {tf.membres.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">
