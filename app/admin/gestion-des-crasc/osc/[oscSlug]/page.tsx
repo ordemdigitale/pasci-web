@@ -47,6 +47,16 @@ interface SuiviOsc {
 
 interface IOscDetail {
   id: number; name: string; slug: string;
+  sigle?: string | null; origine_organisation?: string | null;
+  region_nom?: string | null; departement?: string | null; sous_prefecture?: string | null;
+  nb_hommes_membres?: number | null; nb_membres_handicap?: number | null;
+  nb_cdi?: number | null; nb_cdd?: number | null;
+  nb_femmes_beneficiaires?: number | null; nb_jeunes_beneficiaires?: number | null;
+  nb_beneficiaires_handicap?: number | null;
+  nombre_mandats_be?: number | null; organes_gouvernance?: string | null; pays_couverture?: string | null;
+  date_designation_responsable?: string | null; date_prochaine_designation?: string | null;
+  plan_action_annee_cours?: boolean | null; plan_action_annee_cours_details?: string | null;
+  date_derniere_activite?: string | null; recommandations_2?: string | null;
   description: string | null; thumbnail_url: string; thumbnail_path: string;
   type?: { id: number; name: string; slug: string };
   crasc?: { id: number; name: string; slug: string };
@@ -116,6 +126,18 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+const ORIGINES: Record<string, string> = { cote_ivoire: "Côte d'Ivoire", etranger: "À l'étranger" };
+
+/** Champ de la fiche de collecte : signalé quand l'OSC ne l'a pas rempli, au lieu d'être masqué. */
+const ouNonRenseigne = (valeur?: string | number | null) =>
+  valeur === null || valeur === undefined || valeur === ""
+    ? <span className="text-gray-400">Non renseigné</span>
+    : valeur;
+
+/** Les dates sont stockées en texte : « 2025-03-12 », mais aussi parfois « 2019 ». */
+const dateFr = (valeur?: string | null) =>
+  valeur?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, "$3/$2/$1");
+
 function BoolBadge({ value }: { value: boolean | null | undefined }) {
   if (value === null || value === undefined) return <span className="text-gray-400 text-sm">—</span>;
   return value
@@ -131,10 +153,9 @@ function CrascAdhesionBadge({ statut, fallback }: { statut?: string | null; fall
 }
 
 function Stat({ label, value }: { label: string; value: number | null | undefined }) {
-  if (value === null || value === undefined) return null;
   return (
     <div className="bg-gray-50 rounded-lg p-3 text-center">
-      <p className="text-xl font-bold text-[#2a591d]">{value.toLocaleString("fr-FR")}</p>
+      <p className="text-xl font-bold text-[#2a591d]">{value?.toLocaleString("fr-FR") ?? "—"}</p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
     </div>
   );
@@ -342,28 +363,33 @@ export default function OscDetailPage() {
         )}
 
         {/* Statistiques chiffrées */}
-        {(osc.nb_membres || osc.nb_femmes_membres || osc.nb_membres_jeunes || osc.nb_membres_be || osc.nb_personnes_engagees || osc.nb_beneficiaires || osc.nb_activites || osc.budget_annuel) && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <BarChart2 className="w-5 h-5 text-[#2a591d]" />Statistiques
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <Stat label="Membres" value={osc.nb_membres} />
-              <Stat label="Femmes membres" value={osc.nb_femmes_membres} />
-              <Stat label="Membres jeunes" value={osc.nb_membres_jeunes} />
-              <Stat label="Membres BE" value={osc.nb_membres_be} />
-              <Stat label="Personnes engagées" value={osc.nb_personnes_engagees} />
-              <Stat label="Bénéficiaires" value={osc.nb_beneficiaires} />
-              <Stat label="Activités" value={osc.nb_activites} />
-              {osc.budget_annuel && (
-                <div className="bg-gray-50 rounded-lg p-3 text-center">
-                  <p className="text-xl font-bold text-[#2a591d]">{osc.budget_annuel.toLocaleString("fr-FR")} F</p>
-                  <p className="text-xs text-gray-500 mt-0.5">Budget annuel</p>
-                </div>
-              )}
-            </div>
+                <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
+          <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <BarChart2 className="w-5 h-5 text-[#2a591d]" />Statistiques
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Stat label="Membres" value={osc.nb_membres} />
+            <Stat label="Femmes membres" value={osc.nb_femmes_membres} />
+            <Stat label="Hommes membres" value={osc.nb_hommes_membres} />
+            <Stat label="Membres jeunes" value={osc.nb_membres_jeunes} />
+            <Stat label="Membres en situation de handicap" value={osc.nb_membres_handicap} />
+            <Stat label="Membres BE" value={osc.nb_membres_be} />
+            <Stat label="Personnes engagées" value={osc.nb_personnes_engagees} />
+            <Stat label="Personnes en CDI" value={osc.nb_cdi} />
+            <Stat label="Personnes en CDD" value={osc.nb_cdd} />
+            <Stat label="Bénéficiaires" value={osc.nb_beneficiaires} />
+            <Stat label="Femmes bénéficiaires" value={osc.nb_femmes_beneficiaires} />
+            <Stat label="Jeunes bénéficiaires" value={osc.nb_jeunes_beneficiaires} />
+            <Stat label="Bénéficiaires en situation de handicap" value={osc.nb_beneficiaires_handicap} />
+            <Stat label="Activités" value={osc.nb_activites} />
+            {osc.budget_annuel && (
+              <div className="bg-gray-50 rounded-lg p-3 text-center">
+                <p className="text-xl font-bold text-[#2a591d]">{osc.budget_annuel.toLocaleString("fr-FR")} F</p>
+                <p className="text-xs text-gray-500 mt-0.5">Budget annuel</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {/* Contact */}
@@ -377,6 +403,9 @@ export default function OscDetailPage() {
             <InfoRow label="Contact du/de la président(e)" value={osc.contact_president ? <a href={`tel:${osc.contact_president}`} className="text-blue-600 hover:underline">{osc.contact_president}</a> : null} />
             <InfoRow label="Contact 1" value={osc.contact_1 ? <a href={`tel:${osc.contact_1}`} className="text-blue-600 hover:underline">{osc.contact_1}</a> : null} />
             <InfoRow label="Contact 2" value={osc.contact_2 ? <a href={`tel:${osc.contact_2}`} className="text-blue-600 hover:underline">{osc.contact_2}</a> : null} />
+            <InfoRow label="Région" value={ouNonRenseigne(osc.region_nom)} />
+            <InfoRow label="Département" value={ouNonRenseigne(osc.departement)} />
+            <InfoRow label="Sous-préfecture" value={ouNonRenseigne(osc.sous_prefecture)} />
             <InfoRow label="Ville" value={osc.ville} />
             <InfoRow label="Adresse" value={osc.address} />
             <InfoRow label="Site web" value={osc.website ? <a href={osc.website} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline break-all">{osc.website}</a> : null} />
@@ -391,6 +420,8 @@ export default function OscDetailPage() {
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <FileText className="w-5 h-5 text-purple-600" />Identité juridique
             </h2>
+            <InfoRow label="Sigle" value={ouNonRenseigne(osc.sigle)} />
+            <InfoRow label="Lieu de naissance" value={ouNonRenseigne(osc.origine_organisation && (ORIGINES[osc.origine_organisation] ?? osc.origine_organisation))} />
             <InfoRow label="Date de création" value={osc.date_creation} />
             <InfoRow label="Type de document de formalisation" value={formalisationLabel(osc.type_document_formalisation)} />
             <InfoRow
@@ -404,6 +435,7 @@ export default function OscDetailPage() {
             <InfoRow label="Catégorie" value={osc.categorie ? categorieLabel(osc.categorie) : null} />
             <InfoRow label="Niveau de couverture" value={osc.niveau_couverture} />
             <InfoRow label="Zone de couverture" value={osc.zone_couverture} />
+            <InfoRow label="Pays couverts hors Côte d’Ivoire" value={ouNonRenseigne(osc.pays_couverture)} />
             <InfoRow label="Existence d’un siège" value={<BoolBadge value={osc.existence_siege} />} />
             <InfoRow label="Manuel de procédures" value={<BoolBadge value={osc.manuel_procedures} />} />
             <InfoRow label="Plan d’action" value={<BoolBadge value={osc.plan_action} />} />
@@ -415,6 +447,7 @@ export default function OscDetailPage() {
                 </a>
               ) : null}
             />
+            <InfoRow label="Plan d’action de l’année" value={<BoolBadge value={osc.plan_action_annee_cours} />} />
             <InfoRow label="Rapports annuels" value={<BoolBadge value={osc.rapports_annuels} />} />
             <InfoRow
               label="Preuve rapports annuels"
@@ -445,7 +478,12 @@ export default function OscDetailPage() {
             <InfoRow label="Nom du président" value={osc.nom_president} />
             <InfoRow label="Sexe du président" value={osc.sexe_president} />
             <InfoRow label="Mode de désignation" value={osc.mode_designation_president} />
-            <InfoRow label="Durée mandat BE" value={osc.duree_mandat_be} />
+            <InfoRow label="Nombre de mandats BE/DE" value={ouNonRenseigne(osc.nombre_mandats_be)} />
+            <InfoRow label="Durée mandat BE" value={ouNonRenseigne(osc.duree_mandat_be)} />
+            <InfoRow label="Responsable désigné(e) le" value={ouNonRenseigne(dateFr(osc.date_designation_responsable))} />
+            <InfoRow label="Prochaine désignation" value={ouNonRenseigne(dateFr(osc.date_prochaine_designation))} />
+            <InfoRow label="Organes de gouvernance" value={ouNonRenseigne(osc.organes_gouvernance)} />
+            <InfoRow label="Dernière activité réalisée" value={ouNonRenseigne(dateFr(osc.date_derniere_activite))} />
           </div>
 
           {/* Financement */}
@@ -524,10 +562,21 @@ export default function OscDetailPage() {
             </div>
           )}
 
-          {osc.recommandations && (
+          {osc.plan_action_annee_cours_details && (
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-4">Plan d&apos;action de l&apos;année et activités à venir</h2>
+              <p className="text-sm text-gray-800 whitespace-pre-line">{osc.plan_action_annee_cours_details}</p>
+            </div>
+          )}
+
+          {(osc.recommandations || osc.recommandations_2) && (
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h2 className="text-lg font-bold text-gray-900 mb-4">Recommandations</h2>
-              <p className="text-sm text-gray-800 whitespace-pre-line">{osc.recommandations}</p>
+              <ol className="list-decimal list-inside space-y-2">
+                {[osc.recommandations, osc.recommandations_2].filter(Boolean).map((texte, i) => (
+                  <li key={i} className="text-sm text-gray-800 whitespace-pre-line">{texte}</li>
+                ))}
+              </ol>
             </div>
           )}
         </div>

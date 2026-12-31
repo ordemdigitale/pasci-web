@@ -22,6 +22,7 @@ import {
   useDomainesPrioritaires,
 } from "@/lib/osc-domaines";
 import { useRegions } from "@/lib/osc-referentiels";
+import OrganesGouvernance from "@/components/osc/OrganesGouvernance";
 import Image from "next/image";
 import {
   ArrowLeft, Building2, FileText, Upload, X, Check, Loader2,
@@ -359,11 +360,9 @@ export default function ModifierOscPage() {
     setValue("type_document_formalisation", osc.type_document_formalisation || "");
     setValue("existence_siege", osc.existence_siege != null ? (osc.existence_siege ? "true" : "false") : "");
     setValue("manuel_procedures", osc.manuel_procedures != null ? (osc.manuel_procedures ? "true" : "false") : "");
-    const planActionValue = osc.plan_action ?? osc.plan_action_annee_cours;
-    const planActionString = planActionValue != null ? (planActionValue ? "true" : "false") : "";
-    setValue("plan_action_annee_cours", planActionString);
+    setValue("plan_action_annee_cours", osc.plan_action_annee_cours != null ? (osc.plan_action_annee_cours ? "true" : "false") : "");
     setValue("plan_action_annee_cours_details", osc.plan_action_annee_cours_details || "");
-    setValue("plan_action", planActionString);
+    setValue("plan_action", osc.plan_action != null ? (osc.plan_action ? "true" : "false") : "");
     setValue("rapports_annuels", osc.rapports_annuels != null ? (osc.rapports_annuels ? "true" : "false") : "");
     setValue("niveau_regroupement", osc.niveau_regroupement || "");
     setValue("reseau_appartenance", osc.reseau_appartenance || "");
@@ -517,7 +516,7 @@ export default function ModifierOscPage() {
       append("type_document_formalisation", values.type_document_formalisation);
       append("existence_siege", values.existence_siege);
       append("manuel_procedures", values.manuel_procedures);
-      append("plan_action_annee_cours", values.plan_action);
+      append("plan_action_annee_cours", values.plan_action_annee_cours);
       append("plan_action_annee_cours_details", values.plan_action_annee_cours_details);
       append("plan_action", values.plan_action);
       append("rapports_annuels", values.rapports_annuels);
@@ -830,6 +829,9 @@ export default function ModifierOscPage() {
             </Field>
             {planActionValue === "true" &&
               renderProofUpload("plan_action_document_file", planActionDocumentInputRef, "Preuve du plan d’action", osc?.plan_action_document_url)}
+            <Field label={"L'organisation a-t-elle un plan d'action pour l'année en cours ?"}>
+              <SelectField name="plan_action_annee_cours" placeholder="Sélectionner" options={[{ value: "true", label: "Oui" }, { value: "false", label: "Non" }]} />
+            </Field>
             <Field label="Rédigez-vous des rapports annuels d’activités ?">
               <SelectField name="rapports_annuels" placeholder="Sélectionner" options={[{ value: "true", label: "Oui" }, { value: "false", label: "Non" }]} />
             </Field>
@@ -952,7 +954,10 @@ export default function ModifierOscPage() {
               <input {...register("duree_mandat_be")} className={inputCls} placeholder="2 ans, 4 ans..." />
             </Field>
             <Field label="Organes de gouvernance">
-              <textarea {...register("organes_gouvernance")} rows={3} className={textareaCls} placeholder="AG, CA, BE, CC, DE, CG, CS..." />
+              <OrganesGouvernance
+                valeur={watch("organes_gouvernance")}
+                onChange={(texte) => setValue("organes_gouvernance", texte, { shouldDirty: true })}
+              />
             </Field>
             <Field label="Pays de couverture en plus de la Côte d’Ivoire">
               <textarea {...register("pays_couverture")} rows={3} className={textareaCls} />

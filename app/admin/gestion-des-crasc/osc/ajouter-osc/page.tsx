@@ -22,6 +22,7 @@ import {
   useDomainesDynamiques,
   useDomainesPrioritaires,
 } from "@/lib/osc-domaines";
+import OrganesGouvernance from "@/components/osc/OrganesGouvernance";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -408,6 +409,7 @@ export default function AdminAjoutOsc() {
         "type_document_formalisation",
         "existence_siege",
         "manuel_procedures",
+        "plan_action_annee_cours",
         "plan_action_annee_cours_details",
         "plan_action",
         "rapports_annuels",
@@ -447,9 +449,6 @@ export default function AdminAjoutOsc() {
         const value = values[key as keyof OscForm];
         if (typeof value === "string" && value !== "") formData.append(key, value);
       });
-      if (values.plan_action) {
-        formData.set("plan_action_annee_cours", values.plan_action);
-      }
       if (values.adhesion_crasc_statut) {
         formData.append("adhesion_crasc_statut", values.adhesion_crasc_statut);
         if (values.adhesion_crasc_statut === "oui") {
@@ -1090,6 +1089,14 @@ export default function AdminAjoutOsc() {
             {planActionValue === "true" &&
               renderProofUpload("plan_action_document_file", planActionDocumentInputRef, "Preuve du plan d’action")}
             <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">L&apos;organisation a-t-elle un plan d&apos;action pour l&apos;année en cours ?</label>
+              <select {...register("plan_action_annee_cours")} className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-[#2A591D] outline-none">
+                <option value="">Sélectionner</option>
+                <option value="true">Oui</option>
+                <option value="false">Non</option>
+              </select>
+            </div>
+            <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Rédigez-vous des rapports annuels d’activités ?</label>
               <select {...register("rapports_annuels")} className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-[#2A591D] outline-none">
                 <option value="">Sélectionner</option>
@@ -1253,8 +1260,11 @@ export default function AdminAjoutOsc() {
           </div>
           <div className="grid md:grid-cols-2 gap-6 mt-6">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Organes de gouvernance</label>
-              <textarea {...register("organes_gouvernance")} rows={3} className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-[#2A591D] focus:ring-2 focus:ring-[#2A591D]/20 outline-none transition-all resize-none" placeholder="AG, CA, BE, CC, DE, CG, CS..." />
+              <p className="block text-sm font-semibold text-gray-700 mb-2">Organes de gouvernance</p>
+              <OrganesGouvernance
+                valeur={watch("organes_gouvernance")}
+                onChange={(texte) => setValue("organes_gouvernance", texte, { shouldDirty: true })}
+              />
             </div>
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Pays de couverture en plus de la Côte d’Ivoire</label>
