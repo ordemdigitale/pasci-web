@@ -38,7 +38,6 @@ import {
   useDomainesPrioritaires,
 } from '@/lib/osc-domaines';
 import { TYPE_OSC_OPTIONS, useRegions } from '@/lib/osc-referentiels';
-import OrganesGouvernance from '@/components/osc/OrganesGouvernance';
 import { Plus, Trash2 } from 'lucide-react';
 
 const CHAMPS_DOMAINES = [
@@ -344,7 +343,7 @@ export default function PageRejoindre() {
         date_designation_responsable: emptyToNull(values.dateDesignationResponsable),
         date_prochaine_designation: emptyToNull(values.dateProchaineDesignation),
         manuel_procedures: toBool(values.manuelProcedures),
-        plan_action_annee_cours: toBool(values.planActionAnneeCours),
+        plan_action_annee_cours: toBool(values.planAction),
         plan_action_annee_cours_details: emptyToNull(values.planActionAnneeCoursDetails),
         plan_action: toBool(values.planAction),
         nb_activites: toNumber(values.nbActivites),
@@ -822,7 +821,6 @@ export default function PageRejoindre() {
               {renderSelect('manuelProcedures', 'Existence de manuel de procédures', 'Sélectionnez', BOOLEAN_OPTIONS)}
               {renderSelect('planAction', "L'organisation a-t-elle un plan d'action ?", 'Sélectionnez', BOOLEAN_OPTIONS)}
               {planActionValue === 'true' && renderDocumentFile('planActionDocumentFile', "Preuve du plan d'action")}
-              {renderSelect('planActionAnneeCours', "L'organisation a-t-elle un plan d'action pour l'année en cours ?", 'Sélectionnez', BOOLEAN_OPTIONS)}
               {renderSelect('rapportsAnnuels', "Rédigez-vous des rapports annuels d'activités ?", 'Sélectionnez', BOOLEAN_OPTIONS)}
               {rapportsAnnuelsValue === 'true' && renderDocumentFile('rapportsAnnuelsDocumentFile', "Preuve des rapports annuels d'activités")}
             </div>
@@ -910,17 +908,7 @@ export default function PageRejoindre() {
               {renderInput('dateDerniereActivite', 'Date de la dernière activité réalisée', '', 'date')}
             </div>
             <div className="grid grid-cols-1 gap-6 mt-6">
-              <FormField
-                control={form.control}
-                name="organesGouvernance"
-                render={({ field }) => (
-                  <FormItem>
-                    <p className="text-sm text-gray-700 font-semibold">Organes de gouvernance</p>
-                    <OrganesGouvernance valeur={field.value} onChange={field.onChange} />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {renderTextarea('organesGouvernance', 'Organes de gouvernance', 'Assemblée Générale (AG), Conseil d’Administration (CA), Bureau exécutif (BE), etc.')}
               {renderTextarea('paysCouverture', "Pays de couverture de l'ONG en plus de la Côte d'Ivoire", 'Citez au moins un pays si applicable...')}
             </div>
           </div>
