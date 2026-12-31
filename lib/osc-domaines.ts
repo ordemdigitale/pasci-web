@@ -72,6 +72,21 @@ export function avecValeurActuelle(options: DomaineOption[], valeur?: string | n
   return [{ value: valeur, label: `${valeur} (valeur actuelle)` }, ...options];
 }
 
+/**
+ * Libellé réel d'un domaine saisi librement.
+ *
+ * Plusieurs fiches portent un paragraphe entier dans le champ « domaines »
+ * (« •\tÉducation : Amélioration des systèmes éducatifs… »). On retire la
+ * puce et la tabulation de tête, puis on garde ce qui précède le premier
+ * deux-points : sans cela « Éducation » et sa version rédigée comptent pour
+ * deux domaines distincts.
+ */
+function libelleDomaine(valeur: string): string {
+  const sansPuce = valeur.replace(/^[•·\-*\s\t]+/, "").trim();
+  const avantDeuxPoints = sansPuce.split(/\s:\s|\s:$/)[0].trim();
+  return avantDeuxPoints || sansPuce;
+}
+
 /** Entre deux écritures d'un même domaine, garde la mieux formée : accentuée, puis capitalisée. */
 function mieuxEcrit(candidat: string, actuel: string): boolean {
   const accents = (v: string) => v.length - v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").length;
@@ -90,7 +105,7 @@ function mieuxEcrit(candidat: string, actuel: string): boolean {
 export function domainesUniques(domaines: (string | null | undefined)[]): string[] {
   const retenus = new Map<string, string>();
   for (const brut of domaines) {
-    const libelle = (brut || "").trim();
+    const libelle = libelleDomaine((brut || "").trim());
     const cle = normaliser(libelle);
     if (!cle) continue;
     const actuel = retenus.get(cle);
